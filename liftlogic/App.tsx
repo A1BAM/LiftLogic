@@ -7,6 +7,7 @@ import { planExercisesForDay, isSlotComplete, switchOptionsFor, slotFor, WORKOUT
 import { groupSessions, recommendFor } from './progression';
 import { LogModal } from './components/LogModal';
 import { EditSetModal } from './components/EditSetModal';
+import { ProgressModal } from './components/ProgressModal';
 import { confirmDialog, notify, DialogHost } from './components/dialogs';
 import { HistoryModal } from './components/HistoryModal';
 import { GlobalHistoryModal } from './components/GlobalHistoryModal';
@@ -16,7 +17,7 @@ import { SwitchExerciseModal } from './components/SwitchExerciseModal';
 import { RestTimer } from './components/RestTimer';
 import { LockScreen } from './components/LockScreen';
 import { HomeScreen } from './components/HomeScreen';
-import { ChevronLeft, Loader2, AlertCircle, Plus, ClipboardList } from 'lucide-react';
+import { ChevronLeft, Loader2, AlertCircle, Plus, ClipboardList, TrendingUp } from 'lucide-react';
 import { useWorkoutData } from './hooks/useWorkoutData';
 import { useBackToClose } from './hooks/useBackToClose';
 import { authService } from './services/authService';
@@ -31,7 +32,7 @@ const AppScreens: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState('');
 
   // UI State
-  const [activeModal, setActiveModal] = useState<'log' | 'history' | 'globalHistory' | 'addExercise' | 'archived' | 'switch' | null>(null);
+  const [activeModal, setActiveModal] = useState<'log' | 'history' | 'globalHistory' | 'addExercise' | 'archived' | 'switch' | 'progress' | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseDef | null>(null);
   // Read once, on the first render: where the last page load left off.
   const [resumed] = useState(loadResume);
@@ -404,6 +405,16 @@ const AppScreens: React.FC = () => {
     [allExercises]
   );
 
+  // The lifts the Progress sheet reports on: the open day's running order, or
+  // from the home screen every day's. The plan's own choice of variant, so a
+  // slot's unused alternative does not turn up as "not enough data".
+  const progressExercises = useMemo(() => {
+    if (workoutDay) return plannedExercises.map(p => p.exercise);
+    return (['PUSH', 'PULL', 'LEGS'] as DayType[]).flatMap(day =>
+      planExercisesForDay(day, activeExercises.filter(e => e.dayType === day)).map(p => p.exercise)
+    );
+  }, [workoutDay, plannedExercises, activeExercises]);
+
 
   // --- RENDERING ---
 
@@ -465,6 +476,7 @@ const AppScreens: React.FC = () => {
           onPick={setWorkoutDay}
           onJournal={() => setActiveModal('globalHistory')}
           onExercises={() => setActiveModal('archived')}
+          onProgress={() => setActiveModal('progress')}
           onLogout={handleLogout}
         />
 
@@ -475,6 +487,16 @@ const AppScreens: React.FC = () => {
             onClose={() => setActiveModal(null)}
             onImport={handleImportBackup}
             customExercises={syncedExercises}
+          />
+        )}
+
+        {activeModal === 'progress' && (
+          <ProgressModal
+            exercises={progressExercises}
+            title={workoutDay ? `${workoutDay.charAt(0)}${workoutDay.slice(1).toLowerCase()} day` : 'All lifts'}
+            groupByDay={!workoutDay}
+            logsFor={getLogsForExercise}
+            onClose={() => setActiveModal(null)}
           />
         )}
 
@@ -516,6 +538,14 @@ const AppScreens: React.FC = () => {
               {doneCount}/{plannedExercises.length}
             </span>
           )}
+          <button
+            onClick={() => setActiveModal('progress')}
+            className="btn-quiet p-2"
+            title="Progress"
+            aria-label="View Progress"
+          >
+            <TrendingUp size={19} />
+          </button>
           <button
             onClick={() => setActiveModal('globalHistory')}
             className="btn-quiet p-2"
@@ -644,6 +674,16 @@ const AppScreens: React.FC = () => {
 
       {editingLog && (
         <EditSetModal log={editingLog} onClose={() => setEditingLog(null)} onSave={handleEditLog} />
+      )}
+
+      {activeModal === 'progress' && (
+        <ProgressModal
+          exercises={progressExercises}
+          title={workoutDay ? `${workoutDay.charAt(0)}${workoutDay.slice(1).toLowerCase()} day` : 'All lifts'}
+          groupByDay={!workoutDay}
+          logsFor={getLogsForExercise}
+          onClose={() => setActiveModal(null)}
+        />
       )}
 
       {activeModal === 'addExercise' && workoutDay && (

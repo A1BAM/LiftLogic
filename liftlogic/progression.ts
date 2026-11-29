@@ -109,13 +109,13 @@ export function groupSessions(logs: WorkoutLog[], exerciseId: string): Session[]
   return sessions;
 }
 
-interface SetEntry {
+export interface SetEntry {
   weight: number;
   reps: number;
 }
 
 /** A session as individual sets. A legacy row with sets > 1 is that many. */
-function setsOf(session: Session): SetEntry[] {
+export function setsOf(session: Session): SetEntry[] {
   const out: SetEntry[] = [];
   for (const log of session.logs) {
     const weight = Number(log.weight);
@@ -146,7 +146,7 @@ function workingWeight(sets: SetEntry[]): number {
   return best;
 }
 
-interface Summary {
+export interface Summary {
   weight: number;
   /** Reps of each set done at the working weight. */
   reps: number[];
@@ -157,7 +157,7 @@ interface Summary {
   e1rm: number;
 }
 
-function summarise(session: Session): Summary | null {
+export function summarise(session: Session): Summary | null {
   const sets = setsOf(session);
   if (sets.length === 0) return null;
   const weight = workingWeight(sets);
