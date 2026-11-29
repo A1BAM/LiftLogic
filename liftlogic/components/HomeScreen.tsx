@@ -10,6 +10,7 @@ interface HomeScreenProps {
   onPick: (day: DayType) => void;
   onJournal: () => void;
   onExercises: () => void;
+  onProgress: () => void;
   onLogout: () => void;
 }
 
@@ -29,7 +30,7 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
  * decide without opening anything.
  */
 export const HomeScreen: React.FC<HomeScreenProps> = ({
-  lastTrained, week, onPick, onJournal, onExercises, onLogout
+  lastTrained, week, onPick, onJournal, onExercises, onProgress, onLogout
 }) => {
   const now = Date.now();
   // The day you have rested longest is usually the one to do, so it is the
@@ -116,6 +117,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <footer className="flex gap-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-[14px]">
         <button onClick={onJournal} className="btn-quiet px-4">
           Journal
+        </button>
+        <button onClick={onProgress} className="btn-quiet px-4">
+          Progress
         </button>
         <button onClick={onExercises} className="btn-quiet px-4">
           Exercises

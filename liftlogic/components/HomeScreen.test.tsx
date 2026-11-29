@@ -11,6 +11,7 @@ describe('HomeScreen', () => {
     onPick: vi.fn(),
     onJournal: vi.fn(),
     onExercises: vi.fn(),
+  onProgress: vi.fn(),
     onLogout: vi.fn()
   };
 

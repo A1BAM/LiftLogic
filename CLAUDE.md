@@ -44,6 +44,10 @@ MCP tools are never invoked autonomously.
 - `liftlogic/progression.ts` — what to put on the bar next: pure arithmetic on
   logged sets (Epley e1RM, time-off decay, loadable steps). No network, no
   model. The header comment is the spec; change the two together.
+- `liftlogic/utils/progress.ts` — the Progress sheet's verdicts (improving,
+  stalled, slipping…): a line fitted through each session's e1RM over eight
+  weeks, plus the plain-text report and CSV the share sheet exports. Local
+  arithmetic like `progression.ts`; its header comment is the spec too.
 - `liftlogic/worker.ts` — the Cloudflare Worker: auth, CORS, and the `/gym-api`
   endpoints over Neon.
 - Neon has two tables: `workouts` (one row per set) and `exercises`. The app
