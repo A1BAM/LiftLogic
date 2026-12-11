@@ -37,7 +37,6 @@ describe('HistoryModal', () => {
     exercise: mockExercise,
     logs: mockLogs,
     onClose: vi.fn(),
-    onDelete: vi.fn(),
     onEdit: vi.fn(),
   };
 
@@ -51,7 +50,7 @@ describe('HistoryModal', () => {
 
   it('renders exercise name in the header', () => {
     render(<HistoryModal {...defaultProps} />);
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/Bench Press\s*History/);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Bench Press');
   });
 
   it('says so when the exercise has no history', () => {
@@ -59,48 +58,38 @@ describe('HistoryModal', () => {
     expect(screen.getByText('Nothing logged for this one yet.')).toBeTruthy();
   });
 
-  it('renders a list of logs', () => {
-    render(<HistoryModal {...defaultProps} />);
+  it('lists each day once, with its sets beside it', () => {
+    const sameDay: WorkoutLog[] = [
+      { id: 'b', exerciseId: 'bench-press', timestamp: 1672534800000, weight: 135, reps: 8, sets: 1 },
+      { id: 'a', exerciseId: 'bench-press', timestamp: 1672531200000, weight: 135, reps: 10, sets: 1 }
+    ];
+    render(<HistoryModal {...defaultProps} logs={sameDay} />);
 
-    // Each row reads as one line: the weight, the reps, and the set count
-    // when a row stands for more than one set.
-    const logsContainer = screen.getByRole('dialog');
-    expect(logsContainer.textContent).toContain('135 lbs × 10 reps · 3 sets');
-    expect(logsContainer.textContent).toContain('140 lbs × 8 reps · 3 sets');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    // Read left to right in the order they were done.
+    const sets = screen.getAllByRole('button', { name: /^Edit set/ });
+    expect(sets.map(b => b.textContent)).toEqual(['135 × 10', '135 × 8']);
+  });
+
+  it('still shows the set count on a row that stands for several', () => {
+    render(<HistoryModal {...defaultProps} />);
+    expect(screen.getByRole('dialog').textContent).toContain('135 × 10 · 3 sets');
   });
 
   it('calls onClose when close button is clicked', () => {
     render(<HistoryModal {...defaultProps} />);
-    // Get button using role and name to be more specific
-    const closeButton = screen.getByRole('button', { name: 'Close' });
-    fireEvent.click(closeButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onEdit when edit button is clicked', () => {
+  it('opens a set to edit when it is tapped', () => {
     render(<HistoryModal {...defaultProps} />);
-    const editButtons = screen.getAllByRole('button', { name: 'Edit set' });
-    fireEvent.click(editButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit set: 135 lbs × 10' }));
     expect(defaultProps.onEdit).toHaveBeenCalledWith(mockLogs[0]);
   });
 
-  it('asks on the row itself, and deletes on the second tap', () => {
+  it('has no delete on the list itself: that is in the edit sheet', () => {
     render(<HistoryModal {...defaultProps} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete set' })[0]);
-
-    // Nothing is deleted by the first tap, and no system dialog is involved.
-    expect(defaultProps.onDelete).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete set' }));
-    expect(defaultProps.onDelete).toHaveBeenCalledWith(mockLogs[0].id);
-  });
-
-  it('keeps the set when the delete is cancelled', () => {
-    render(<HistoryModal {...defaultProps} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete set' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Keep set' }));
-
-    expect(defaultProps.onDelete).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Confirm delete set' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
   });
 });

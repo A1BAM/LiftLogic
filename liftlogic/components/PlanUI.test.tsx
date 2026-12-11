@@ -31,7 +31,7 @@ describe('the current lift is unmistakable', () => {
     render(
       <ExerciseCard
         exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onHistoryClick={() => {}}
+        onLogClick={() => {}} onMoreClick={() => {}}
         slot={pressSlot} position={1} showWarmup
       />
     );
@@ -45,7 +45,7 @@ describe('the current lift is unmistakable', () => {
     render(
       <ExerciseCard
         exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onHistoryClick={() => {}}
+        onLogClick={() => {}} onMoreClick={() => {}}
         slot={pressSlot} position={1}
       />
     );
@@ -58,13 +58,13 @@ describe('the current lift is unmistakable', () => {
     render(
       <ExerciseCard
         exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onHistoryClick={() => {}}
+        onLogClick={() => {}} onMoreClick={() => {}}
         slot={pressSlot} position={1} showWarmup
       />
     );
     expect(screen.getByText(/5 min easy bike/i)).toBeInTheDocument();
     // Last session was 3x135 at 8 reps, so the target is 140 and half is 70.
-    const warmup = screen.getByText(/one set at 70 lbs — not logged/i);
+    const warmup = screen.getByText(/one light set at 70 lbs/i);
     expect(warmup).toBeInTheDocument();
     // Ticking it off is a local checklist, not a logged set.
     fireEvent.click(warmup);
@@ -75,7 +75,7 @@ describe('the current lift is unmistakable', () => {
     render(
       <ExerciseCard
         exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onHistoryClick={() => {}}
+        onLogClick={() => {}} onMoreClick={() => {}}
         slot={pressSlot} position={1} showWarmup={false}
       />
     );
@@ -103,19 +103,20 @@ describe('the upcoming exercises', () => {
     expect(onLogClick).toHaveBeenCalledWith(press);
   });
 
-  it('archives an upcoming lift without promoting it to the top card first', () => {
-    const onArchive = vi.fn();
+  it('says what the lift will ask for and when it was last done', () => {
     render(
       <ExerciseRow
         exercise={press} slot={pressSlot} position={3}
-        isComplete={false} onLogClick={() => {}} onArchive={onArchive}
+        isComplete={false} onLogClick={() => {}}
+        preview={{ weight: 140, lastDone: 'Aug 18' }}
       />
     );
-    fireEvent.click(screen.getByLabelText('Archive Incline Chest Dumbbells'));
-    expect(onArchive).toHaveBeenCalledWith(press);
+    const row = screen.getByRole('button');
+    expect(row.textContent).toContain('140 lbs');
+    expect(row.textContent).toContain('last Aug 18');
   });
 
-  it('leaves the archive control off when archiving is not offered', () => {
+  it('carries no archive control: that lives in the card sheet and Exercises', () => {
     render(
       <ExerciseRow
         exercise={press} slot={pressSlot} position={3}

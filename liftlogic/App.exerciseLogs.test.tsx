@@ -48,7 +48,7 @@ const view = (logs: WorkoutLog[]) => {
       exercise={tricep}
       exerciseLogs={logs}
       onLogClick={() => {}}
-      onHistoryClick={() => {}}
+      onMoreClick={() => {}}
     />
   );
   return {

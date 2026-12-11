@@ -285,6 +285,33 @@ function StatsSummaryRow({
 }
 
 
+/** "3×8" for an old multi-set row, plain reps for everything logged since. */
+const repsOf = (log: WorkoutLog) =>
+  (log.sets || 1) > 1 ? `${log.sets}×${log.reps}` : String(log.reps);
+
+/**
+ * A day's sets, one entry per lift in the order the lifts were started, each
+ * lift's sets oldest first. A row per set made a day of three sets on five
+ * lifts fifteen rows of mostly the same name.
+ */
+function groupByExercise(dayLogs: { log: WorkoutLog; exercise: ExerciseDef | undefined }[]) {
+  const groups: { exerciseId: string; exercise: ExerciseDef | undefined; logs: WorkoutLog[] }[] = [];
+  const byId = new Map<string, (typeof groups)[number]>();
+  // Day logs arrive newest first; walk them backwards to read the day in order.
+  for (let i = dayLogs.length - 1; i >= 0; i--) {
+    const { log, exercise } = dayLogs[i];
+    let group = byId.get(log.exerciseId);
+    if (!group) {
+      group = { exerciseId: log.exerciseId, exercise, logs: [] };
+      byId.set(log.exerciseId, group);
+      groups.push(group);
+    }
+    group.logs.push(log);
+  }
+  // Newest lift on top, matching the day headings above it.
+  return groups.reverse();
+}
+
 function ChronologicalLogList({
   groupedLogs
 }: {
@@ -296,7 +323,7 @@ function ChronologicalLogList({
   // open; the recent weeks are what it is opened for.
   const [shown, setShown] = useState(DAYS_PER_PAGE);
   return (
-    <div className="flex-1 overflow-y-auto px-5">
+    <div className="flex-1 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       {days.length === 0 ? (
         <p className="py-6 text-[14px] text-cream-400">
           Nothing recorded yet. Log a set and it shows up here.
@@ -306,18 +333,26 @@ function ChronologicalLogList({
           <section key={date} className="pt-5">
             <h3 className="sticky top-0 z-10 bg-ink-800 pb-2 text-[13px] text-cream-400">{date}</h3>
             <ul>
-              {dayLogs.map(({ log, exercise }) => (
-                <li key={log.id} className="flex items-baseline gap-3 border-b border-ink-700 py-2.5 last:border-b-0">
-                  <span className={`min-w-0 flex-1 truncate text-[15px] ${exercise ? 'text-cream-50' : 'italic text-cream-400'}`}>
-                    {exercise ? exercise.name : 'Deleted exercise'}
-                  </span>
-                  <span className="nums shrink-0 text-[14px] text-cream-400">
-                    {log.weight}
-                    <span className="text-cream-400"> × </span>
-                    {(log.sets || 1) > 1 ? `${log.sets}×${log.reps}` : log.reps}
-                  </span>
-                </li>
-              ))}
+              {groupByExercise(dayLogs).map(({ exerciseId, exercise, logs: sets }) => {
+                const sameWeight = sets.every(l => l.weight === sets[0].weight);
+                return (
+                  <li key={exerciseId} className="border-b border-ink-700 py-3 last:border-b-0">
+                    <p className={`text-[17px] leading-snug ${exercise ? 'display' : 'italic text-cream-400'}`}>
+                      {exercise ? exercise.name : 'Deleted exercise'}
+                    </p>
+                    <p className="nums mt-1 text-[14px] text-cream-400">
+                      {sameWeight ? (
+                        <>
+                          <span className="text-cream-200">{sets[0].weight} lbs</span> ×{' '}
+                          {sets.map(repsOf).join(', ')}
+                        </>
+                      ) : (
+                        sets.map(l => `${l.weight} × ${repsOf(l)}`).join(' · ')
+                      )}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))
@@ -376,6 +411,7 @@ export function GlobalHistoryModal({
   return (
     <Modal
       onClose={onClose}
+      variant="sheet"
       title={inBackup ? 'Backup' : 'Journal'}
       headerActions={<JournalHeaderActions inBackup={inBackup} setInBackup={setInBackup} />}
     >

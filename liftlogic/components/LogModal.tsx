@@ -129,11 +129,11 @@ export const LogModal: React.FC<LogModalProps> = ({
   };
 
   return (
-    <Modal onClose={onClose} variant="sheet" title={exercise.name} subtitle="One set at a time">
+    <Modal onClose={onClose} variant="sheet" title={exercise.name}>
       <div className="flex-1 overflow-y-auto px-5 pb-2">
-        {todaysLogs.length === 0 ? (
-          <p className="py-5 text-[15px] text-cream-400">Nothing logged yet today.</p>
-        ) : (
+        {/* No "nothing yet" line: an empty list is self-evident, and every
+            line here pushed the steppers further from the thumb. */}
+        {todaysLogs.length === 0 ? null : (
           <ul className="py-1">
             {todaysLogs.map((log, index) => (
               <li

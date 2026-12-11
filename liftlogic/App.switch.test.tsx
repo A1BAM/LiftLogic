@@ -51,6 +51,12 @@ vi.mock('./services/workoutService', () => ({
 
 import App from './App';
 
+/** Swap lives in the card's "…" sheet, one tap further in than it used to be. */
+const openSwap = async () => {
+  fireEvent.click(screen.getByLabelText('More actions'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Swap for another lift' }));
+};
+
 const unlockAndOpenPush = async () => {
   render(<App />);
   fireEvent.change(screen.getByPlaceholderText('Enter password to unlock'), {
@@ -76,7 +82,7 @@ describe('switching from a workout day', () => {
   it('opens the picker while the workout is still open', async () => {
     await unlockAndOpenPush();
 
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
 
     // The regression: this appeared only after navigating back to the day list.
     const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
@@ -87,7 +93,7 @@ describe('switching from a workout day', () => {
 
   it('offers the similar press rather than reporting nothing to switch', async () => {
     await unlockAndOpenPush();
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     await screen.findByRole('dialog', {}, { timeout: 5000 });
 
     expect(screen.getByText('Smith Bench')).toBeInTheDocument();
@@ -96,7 +102,7 @@ describe('switching from a workout day', () => {
 
   it('swaps without archiving the lift it swapped away from', async () => {
     await unlockAndOpenPush();
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     await screen.findByRole('dialog', {}, { timeout: 5000 });
 
     fireEvent.click(screen.getByLabelText('Swap to Smith Bench'));
@@ -107,14 +113,14 @@ describe('switching from a workout day', () => {
 
     // And the old one is still in circulation: it is offered straight back,
     // rather than having to be dug out of the archive first.
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     const picker = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(within(picker).getByText('Incline Chest Dumbbells')).toBeInTheDocument();
   });
 
   it('archives an option from the picker and drops it from the list', async () => {
     await unlockAndOpenPush();
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     await screen.findByRole('dialog', {}, { timeout: 5000 });
 
     fireEvent.click(screen.getByLabelText('Archive Smith Bench'));
@@ -129,7 +135,7 @@ describe('switching from a workout day', () => {
 
   it('closes the picker when the lift it is about gets archived', async () => {
     await unlockAndOpenPush();
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     await screen.findByRole('dialog', {}, { timeout: 5000 });
 
     fireEvent.click(screen.getByLabelText('Archive Incline Chest Dumbbells'));
@@ -141,7 +147,7 @@ describe('switching from a workout day', () => {
 
   it('closes back to the workout, not to the day list', async () => {
     await unlockAndOpenPush();
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     await screen.findByRole('dialog', {}, { timeout: 5000 });
 
     fireEvent.click(screen.getByLabelText('Close'));

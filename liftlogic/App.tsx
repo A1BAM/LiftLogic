@@ -14,6 +14,7 @@ import { GlobalHistoryModal } from './components/GlobalHistoryModal';
 import { AddExerciseModal } from './components/AddExerciseModal';
 import { ArchivedExercisesModal } from './components/ArchivedExercisesModal';
 import { SwitchExerciseModal } from './components/SwitchExerciseModal';
+import { ExerciseActionsSheet } from './components/ExerciseActionsSheet';
 import { RestTimer } from './components/RestTimer';
 import { LockScreen } from './components/LockScreen';
 import { HomeScreen } from './components/HomeScreen';
@@ -26,13 +27,15 @@ import { getLocalDateKey, getLocalDayBounds } from './utils/date';
 import { ParsedBackup } from './utils/backup';
 import { loadResume, saveResume } from './utils/resume';
 
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
 const AppScreens: React.FC = () => {
   // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
 
   // UI State
-  const [activeModal, setActiveModal] = useState<'log' | 'history' | 'globalHistory' | 'addExercise' | 'archived' | 'switch' | 'progress' | null>(null);
+  const [activeModal, setActiveModal] = useState<'log' | 'actions' | 'history' | 'globalHistory' | 'addExercise' | 'archived' | 'switch' | 'progress' | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseDef | null>(null);
   // Read once, on the first render: where the last page load left off.
   const [resumed] = useState(loadResume);
@@ -136,6 +139,11 @@ const AppScreens: React.FC = () => {
     setActiveModal('log');
   }, []);
 
+  const handleMoreClick = useCallback((exercise: ExerciseDef) => {
+    setSelectedExercise(exercise);
+    setActiveModal('actions');
+  }, []);
+
   const handleHistoryClick = useCallback((exercise: ExerciseDef) => {
     setSelectedExercise(exercise);
     setActiveModal('history');
@@ -166,6 +174,21 @@ const AppScreens: React.FC = () => {
     }
   }, [removeLog]);
   
+  // Deleting a past set happens from its edit sheet, so the history list
+  // can be a list of sets rather than a column of bins.
+  const handleDeleteEditingLog = useCallback(async () => {
+    if (!editingLog) return;
+    const confirmed = await confirmDialog({
+      title: 'Delete this set?',
+      message: `${editingLog.weight} lbs × ${editingLog.reps} will be gone from your history.`,
+      confirmLabel: 'Delete',
+      destructive: true
+    });
+    if (!confirmed) return;
+    setEditingLog(null);
+    await handleDeleteLog(editingLog.id);
+  }, [editingLog, handleDeleteLog]);
+
   const handleEditLog = useCallback(async (log: WorkoutLog) => {
     setEditingLog(null);
     try {
@@ -187,10 +210,9 @@ const AppScreens: React.FC = () => {
   }, [saveExercise]);
 
   /**
-   * Archiving is offered wherever an exercise is shown — the card, the rows
-   * under it, and the swap picker (for the lift being swapped out as well as
-   * for the options) — so the one confirmation lives here rather than in each
-   * of them.
+   * Archiving is offered from the card's "…" sheet, the swap picker (for the
+   * lift being swapped out as well as for the options) and Exercises, so the
+   * one confirmation lives here rather than in each of them.
    */
   const handleArchiveClick = useCallback(async (exercise: ExerciseDef) => {
     const confirmed = await confirmDialog({
@@ -416,6 +438,23 @@ const AppScreens: React.FC = () => {
   }, [workoutDay, plannedExercises, activeExercises]);
 
 
+  // What each queued row says about its lift: the weight it will ask for and
+  // when it was last done, from the same arithmetic as the card.
+  const rowPreviews = useMemo(() => {
+    const today = getLocalDayBounds().start;
+    const previews: Record<string, { weight: number; lastDone: string | null }> = {};
+    for (const { exercise, slot } of plannedExercises) {
+      const sessions = groupSessions(getLogsForExercise(exercise.id), exercise.id);
+      const last = sessions.find(s => s.dayStart < today);
+      previews[exercise.id] = {
+        weight: recommendFor(exercise, sessions, slot, today).weight,
+        lastDone: last ? shortDate.format(last.dayStart) : null
+      };
+    }
+    return previews;
+  }, [plannedExercises, getLogsForExercise]);
+
+
   // --- RENDERING ---
 
   // 1. LOCK SCREEN
@@ -581,13 +620,7 @@ const AppScreens: React.FC = () => {
               exercise={exercise}
               exerciseLogs={exerciseLogs}
               onLogClick={handleLogClick}
-              onHistoryClick={handleHistoryClick}
-              onArchive={handleArchiveClick}
-              onSwitch={
-                switchOptionsFor(workoutDay, exercise.id, allExercises).length > 0
-                  ? handleSwitchInit
-                  : undefined
-              }
+              onMoreClick={handleMoreClick}
               slot={slot}
               position={hasPlan ? position : undefined}
               showWarmup={hasPlan && i === 0}
@@ -611,7 +644,7 @@ const AppScreens: React.FC = () => {
                   position={position}
                   isComplete={isSlotComplete(getTodaysLogs(exercise.id), slot)}
                   onLogClick={handleLogClick}
-                  onArchive={handleArchiveClick}
+                  preview={rowPreviews[exercise.id]}
                 />
               );
             })}
@@ -650,13 +683,31 @@ const AppScreens: React.FC = () => {
         />
       )}
 
+      {activeModal === 'actions' && selectedExercise && (
+        <ExerciseActionsSheet
+          exercise={selectedExercise}
+          onClose={() => setActiveModal(null)}
+          onHistory={handleHistoryClick}
+          onSwitch={
+            switchOptionsFor(workoutDay, selectedExercise.id, allExercises).length > 0
+              ? handleSwitchInit
+              : undefined
+          }
+          // The sheet steps aside first, so the confirmation is the only
+          // thing on screen asking about archiving.
+          onArchive={exercise => {
+            setActiveModal(null);
+            handleArchiveClick(exercise);
+          }}
+        />
+      )}
+
       {activeModal === 'history' && selectedExercise && (
         <HistoryModal
           exercise={selectedExercise}
           // Pass pre-filtered and pre-sorted logs for the specific exercise
           logs={getLogsForExercise(selectedExercise.id)}
           onClose={() => setActiveModal(null)}
-          onDelete={handleDeleteLog}
           onEdit={setEditingLog}
         />
       )}
@@ -673,7 +724,12 @@ const AppScreens: React.FC = () => {
 
 
       {editingLog && (
-        <EditSetModal log={editingLog} onClose={() => setEditingLog(null)} onSave={handleEditLog} />
+        <EditSetModal
+          log={editingLog}
+          onClose={() => setEditingLog(null)}
+          onSave={handleEditLog}
+          onDelete={handleDeleteEditingLog}
+        />
       )}
 
       {activeModal === 'progress' && (
