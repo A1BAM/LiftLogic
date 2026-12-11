@@ -30,7 +30,10 @@ interface ModalProps {
   headerActions?: React.ReactNode;
   /**
    * 'sheet' rises from the bottom edge on phones and centres from `sm` up,
-   * which puts a thumb-heavy form within reach one-handed.
+   * which puts a thumb-heavy form within reach one-handed. It is how iOS
+   * presents everything that is not a yes/no question, so every list and
+   * form uses it; 'center' is for the confirm and notice alerts, and for
+   * a form typed into, which a sheet would leave under the keyboard.
    */
   variant?: 'center' | 'sheet';
   /** For a question that must be answered with its own buttons. */

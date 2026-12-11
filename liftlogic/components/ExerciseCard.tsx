@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ExerciseDef, WorkoutLog, ProgressionRecommendation } from '../types';
-import { History, Check, ArrowRightLeft, Archive } from 'lucide-react';
+import { Check, MoreHorizontal } from 'lucide-react';
 import { groupSessions, recommendFor, sessionWeight } from '../progression';
 import { PlanSlot, WARMUP, warmupWeight, formatReps, formatRest } from '../workoutPlan';
 
@@ -8,9 +8,8 @@ interface ExerciseCardProps {
   exercise: ExerciseDef;
   exerciseLogs: WorkoutLog[]; // All logs for this exercise
   onLogClick: (exercise: ExerciseDef) => void;
-  onHistoryClick: (exercise: ExerciseDef) => void;
-  onArchive?: (exercise: ExerciseDef) => void;
-  onSwitch?: (exercise: ExerciseDef) => void;
+  /** History, swap and archive: things done rarely, so they share one sheet. */
+  onMoreClick: (exercise: ExerciseDef) => void;
   /** Prescription for this slot, when the day has a fixed plan. */
   slot?: PlanSlot;
   /** 1-based position in the day, shown so the card matches the list below. */
@@ -37,9 +36,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = React.memo(({
   exercise,
   exerciseLogs,
   onLogClick,
-  onHistoryClick,
-  onArchive,
-  onSwitch,
+  onMoreClick,
   slot,
   position,
   showWarmup = false
@@ -199,13 +196,14 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = React.memo(({
       )}
 
       {/* The warm-up belongs to the first lift of the day only, and is never
-          logged: it is guidance for right now, not history. */}
-      {showWarmup && !isCompletedToday && (
+          logged: it is guidance for right now, not history. Once the first
+          working set is in, it is behind you, so it folds away. */}
+      {showWarmup && setsToday === 0 && (
         <div className="mt-5 border-t border-ink-700 pt-4">
           <p className="mb-2 text-[13px] uppercase tracking-[0.14em] text-cream-400">Warm up first</p>
           {[
             { key: 'cardio', text: WARMUP.cardioLabel },
-            { key: 'set', text: `One set at ${warmupWeight(recommendation.weight)} lbs — not logged` }
+            { key: 'set', text: `One light set at ${warmupWeight(recommendation.weight)} lbs` }
           ].map(item => (
             <button
               key={item.key}
@@ -236,38 +234,16 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = React.memo(({
           {isCompletedToday ? "Today's sets" : setsToday > 0 ? `Log set ${setsToday + 1}` : 'Log a set'}
         </button>
 
+        {/* One button for the rare things. Three unlabelled icons beside the
+            main button made you guess, and put archive a thumb's width from
+            "Log a set". */}
         <button
-          onClick={() => onHistoryClick(exercise)}
-          className="btn-quiet p-3"
-          aria-label="View History"
-          title="History"
+          onClick={() => onMoreClick(exercise)}
+          className="btn-quiet h-[52px] w-[52px] shrink-0 border-ink-700"
+          aria-label="More actions"
         >
-          <History size={19} />
+          <MoreHorizontal size={20} />
         </button>
-
-        {onSwitch && (
-          <button
-            onClick={() => onSwitch(exercise)}
-            className="btn-quiet p-3"
-            aria-label="Switch Exercise"
-            title="Swap this lift"
-          >
-            <ArrowRightLeft size={19} />
-          </button>
-        )}
-
-        {onArchive && (
-          // Confirmation lives with the handler in App, so archiving asks the
-          // same question wherever it is triggered from.
-          <button
-            onClick={() => onArchive(exercise)}
-            className="btn-quiet p-3"
-            aria-label="Archive Exercise"
-            title="Archive"
-          >
-            <Archive size={19} />
-          </button>
-        )}
       </div>
     </section>
   );

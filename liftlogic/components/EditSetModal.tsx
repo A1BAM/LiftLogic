@@ -7,6 +7,8 @@ interface EditSetModalProps {
   log: WorkoutLog;
   onClose: () => void;
   onSave: (log: WorkoutLog) => void;
+  /** Asks first; the history list has no delete of its own any more. */
+  onDelete: () => void;
 }
 
 /**
@@ -14,7 +16,7 @@ interface EditSetModalProps {
  * used to be a pair of system prompts, which took free text and could be
  * refused by the browser without a word.
  */
-export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave }) => {
+export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave, onDelete }) => {
   const [weightInput, setWeightInput] = useState(String(log.weight));
   const [repsInput, setRepsInput] = useState(String(log.reps));
 
@@ -53,6 +55,13 @@ export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave
         </div>
         <button type="submit" disabled={reps < 1} className="btn-primary mt-5 w-full py-4 text-[16px]">
           Save changes
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          className="btn-quiet mt-2 w-full py-3 text-[15px] text-red-300 active:text-red-300"
+        >
+          Delete this set
         </button>
       </form>
     </Modal>

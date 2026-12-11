@@ -38,8 +38,8 @@ describe('LogModal', () => {
     expect(screen.getByDisplayValue('135')).toBeInTheDocument(); // defaultWeight
     expect(screen.getByDisplayValue('10')).toBeInTheDocument(); // targetReps
 
-    // Check empty state text
-    expect(screen.getByText('Nothing logged yet today.')).toBeInTheDocument();
+    // No filler line above the steppers when nothing is logged yet.
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('pre-fills with todays last log if available', () => {

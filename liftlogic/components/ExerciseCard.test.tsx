@@ -10,7 +10,7 @@ const mk = (id: string, ts: number, w: number, sets = 1): WorkoutLog => ({ id, e
 
 const view = (logs: WorkoutLog[]) => {
   cleanup();
-  render(<ExerciseCard exercise={ex} exerciseLogs={logs} onLogClick={()=>{}} onHistoryClick={()=>{}} />);
+  render(<ExerciseCard exercise={ex} exerciseLogs={logs} onLogClick={()=>{}} onMoreClick={()=>{}} />);
   return { done: !!screen.queryByText('Done'), text: (document.body.textContent||'').replace(/\s+/g,' ') };
 };
 

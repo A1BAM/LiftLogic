@@ -57,6 +57,12 @@ import App from './App';
 /** The lifts the plan actually shows on Push day; Smith Bench shares slot 1. */
 const SHOWN = PUSH_EXERCISES.filter(e => e.id !== 'custom-1768314623500').map(e => e.name);
 
+/** Swap lives in the card's "…" sheet, one tap further in than it used to be. */
+const openSwap = async () => {
+  fireEvent.click(screen.getByLabelText('More actions'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Swap for another lift' }));
+};
+
 const openPush = async () => {
   render(<App />);
   fireEvent.change(screen.getByPlaceholderText('Enter password to unlock'), {
@@ -85,15 +91,16 @@ describe('archiving from the workout screen', () => {
     expect(workoutService.fetchWorkouts).toHaveBeenCalledTimes(1);
   });
 
-  it('offers an archive control for every exercise on the day, not just the top card', async () => {
+  it('offers archive for the lift on the card, from its "…" sheet', async () => {
     await openPush();
 
-    // The lift on the top card archives through the card's own button.
-    expect(screen.getByLabelText('Archive Exercise')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('More actions'));
+    const sheet = await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(within(sheet).getByRole('button', { name: 'Archive' })).toBeInTheDocument();
 
-    // Everything queued underneath archives from its own row.
+    // The queued rows no longer carry a bin each; Exercises archives those.
     for (const name of SHOWN.slice(1)) {
-      expect(screen.getByLabelText(`Archive ${name}`)).toBeInTheDocument();
+      expect(screen.queryByLabelText(`Archive ${name}`)).not.toBeInTheDocument();
     }
   });
 
@@ -123,11 +130,13 @@ describe('archiving from the workout screen', () => {
   it('removes an archived exercise from the day entirely', async () => {
     await openPush();
 
-    fireEvent.click(screen.getByLabelText('Archive Chest Fly'));
-
+    fireEvent.click(screen.getByLabelText('More actions'));
     fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    // The sheet steps aside, so the only Archive left is the confirmation's.
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Archive Incline Chest Dumbbells\?/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
 
-    await waitFor(() => expect(screen.queryByText('Chest Fly')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Incline Chest Dumbbells')).not.toBeInTheDocument());
     // The rest of the day is untouched.
     expect(screen.getByText('Lateral Raise')).toBeInTheDocument();
   });
@@ -137,7 +146,7 @@ describe('archiving from the workout screen', () => {
 
     // Smith Bench shares slot 1 with the incline press, so it is the swap on
     // offer until it is archived.
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     const picker = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(within(picker).getByText('Smith Bench')).toBeInTheDocument();
 
@@ -150,7 +159,7 @@ describe('archiving from the workout screen', () => {
     // lifts sharing the slot still do, so the picker itself stays useful.
     fireEvent.click(screen.getByLabelText('Close'));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Switch Exercise'));
+    await openSwap();
     const reopened = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(within(reopened).queryByText('Smith Bench')).not.toBeInTheDocument();
     expect(within(reopened).getByText('Chest Press Machine')).toBeInTheDocument();

@@ -51,12 +51,21 @@ describe('EditSetModal', () => {
   it('saves a corrected set, fractions included', () => {
     const onSave = vi.fn();
     const log = { id: 'a', exerciseId: 'curl', timestamp: 1, weight: 30, reps: 8, sets: 1 };
-    render(<EditSetModal log={log} onClose={() => {}} onSave={onSave} />);
+    render(<EditSetModal log={log} onClose={() => {}} onSave={onSave} onDelete={() => {}} />);
 
     fireEvent.change(screen.getByLabelText('Weight (lbs)'), { target: { value: '27.5' } });
     fireEvent.click(screen.getByLabelText('Increase reps by 1'));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(onSave).toHaveBeenCalledWith({ ...log, weight: 27.5, reps: 9 });
+  });
+
+  it('offers to delete the set, since the history list no longer does', () => {
+    const onDelete = vi.fn();
+    const log = { id: 'a', exerciseId: 'curl', timestamp: 1, weight: 30, reps: 8, sets: 1 };
+    render(<EditSetModal log={log} onClose={() => {}} onSave={() => {}} onDelete={onDelete} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this set' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });

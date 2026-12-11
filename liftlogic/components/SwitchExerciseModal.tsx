@@ -26,6 +26,7 @@ export const SwitchExerciseModal: React.FC<SwitchExerciseModalProps> = ({
   return (
     <Modal
       onClose={onClose}
+      variant="sheet"
       title="Swap this lift"
     >
         <div className="flex-1 overflow-y-auto px-5">
@@ -62,7 +63,7 @@ export const SwitchExerciseModal: React.FC<SwitchExerciseModalProps> = ({
           )}
         </div>
 
-        <div className="px-5 pb-6 pt-4">
+        <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
           {onArchive && (
             <button
               onClick={() => onArchive(currentExercise)}

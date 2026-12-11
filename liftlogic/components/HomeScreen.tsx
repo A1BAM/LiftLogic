@@ -1,5 +1,6 @@
 import React from 'react';
 import { DayType } from '../types';
+import { ClipboardList, TrendingUp, Dumbbell, ChevronRight } from 'lucide-react';
 import { daysAgoLabel, partOfDay } from '../utils/date';
 
 interface HomeScreenProps {
@@ -80,9 +81,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </>
           )}
         </p>
+
+        {/* The other places to go, as a grouped list the way Settings draws
+            one. Three plain words along the bottom did not look tappable. */}
+        <div className="panel mt-6 px-4">
+          {[
+            { label: 'Journal', icon: <ClipboardList size={18} />, run: onJournal },
+            { label: 'Progress', icon: <TrendingUp size={18} />, run: onProgress },
+            { label: 'Exercises', icon: <Dumbbell size={18} />, run: onExercises }
+          ].map(({ label, icon, run }) => (
+            <button
+              key={label}
+              onClick={run}
+              aria-label={label}
+              className="flex min-h-[50px] w-full items-center gap-3 border-t border-ink-700 text-left text-[16px] text-cream-50 first:border-t-0"
+            >
+              <span className="text-cream-400">{icon}</span>
+              <span className="flex-1">{label}</span>
+              <ChevronRight size={17} className="text-cream-400" />
+            </button>
+          ))}
+        </div>
       </header>
 
-      <nav className="flex flex-1 flex-col justify-end gap-3 pb-7 pt-6">
+      <nav className="flex flex-1 flex-col justify-end gap-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6">
         {DAYS.map(({ day, title, muscles }) => {
           const last = lastTrained[day];
           const isSuggested = day === suggested;
@@ -114,17 +136,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
       </nav>
 
-      <footer className="flex gap-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-[14px]">
-        <button onClick={onJournal} className="btn-quiet px-4">
-          Journal
-        </button>
-        <button onClick={onProgress} className="btn-quiet px-4">
-          Progress
-        </button>
-        <button onClick={onExercises} className="btn-quiet px-4">
-          Exercises
-        </button>
-      </footer>
     </div>
   );
 };
