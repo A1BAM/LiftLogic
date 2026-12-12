@@ -177,7 +177,7 @@ describe('the card says how hard the last set goes', () => {
     );
     expect(screen.getByText(/2 × 12-15 reps · 90 sec rest/)).toBeInTheDocument();
     expect(screen.getByText('Last set')).toBeInTheDocument();
-    expect(screen.getByText(/straight down to 10 lbs and to failure again/)).toBeInTheDocument();
+    expect(screen.getByText(/straight into a drop set at 10 lbs/)).toBeInTheDocument();
   });
 
   it('says "This set" once you are on the last one, and goes when the lift is done', () => {

@@ -223,7 +223,7 @@ describe('the last set', () => {
 
   it('asks for failure, with the drop weight on isolation lifts', () => {
     expect(lastSetCue(press, 140, 5)).toBe('To failure.');
-    expect(lastSetCue(fly, 20, 5)).toContain('straight down to 10 lbs');
+    expect(lastSetCue(fly, 20, 5)).toContain('drop set at 10 lbs');
   });
 
   it('says nothing on a light day, which is meant to stop short', () => {
