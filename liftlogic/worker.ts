@@ -241,6 +241,12 @@ async function getTargetHash(env: Env): Promise<string | null> {
  * browser holds is a signed token that says nothing but "logged in until
  * <time>". It cannot be turned back into the password, it expires, and
  * changing the password invalidates every one of them at once.
+ *
+ * Logout clears only the cookie in the browser that asked, so a token that has
+ * leaked (or is still live on another device) stays valid until it expires.
+ * SESSION_EPOCH is the server-side kill switch for that case: it is folded into
+ * the signing key (see sessionKey), so bumping it to any new value revokes every
+ * outstanding token at once — a "log out everywhere" that keeps no state.
  */
 const SESSION_COOKIE = 'liftlogic_auth_token';
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -252,9 +258,17 @@ const toHex = (bytes: ArrayBuffer) =>
  * The signing key. A dedicated SESSION_SECRET is used when one is configured;
  * otherwise the key is derived from the password hash, which needs no setup
  * and still rotates with the password.
+ *
+ * SESSION_EPOCH, when set, is appended to the key material. Leaving it unset
+ * keeps the key exactly as before, so deploying this change forces no logout;
+ * setting it to any new value re-keys the HMAC, which makes every token minted
+ * under the previous value (or none) stop verifying — global revocation with no
+ * stored state. Bump it to a fresh value each time you want to revoke again.
  */
-async function sessionKey(env: Pick<Env, 'SESSION_SECRET'>, targetHash: string): Promise<CryptoKey> {
-  const material = env.SESSION_SECRET || `liftlogic-session-v1:${targetHash}`;
+async function sessionKey(env: Pick<Env, 'SESSION_SECRET' | 'SESSION_EPOCH'>, targetHash: string): Promise<CryptoKey> {
+  const base = env.SESSION_SECRET || `liftlogic-session-v1:${targetHash}`;
+  const epoch = env.SESSION_EPOCH?.trim();
+  const material = epoch ? `${base}:epoch:${epoch}` : base;
   return crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(material),
@@ -265,7 +279,7 @@ async function sessionKey(env: Pick<Env, 'SESSION_SECRET'>, targetHash: string):
 }
 
 export async function mintSession(
-  env: Pick<Env, 'SESSION_SECRET'>,
+  env: Pick<Env, 'SESSION_SECRET' | 'SESSION_EPOCH'>,
   targetHash: string,
   now = Date.now()
 ): Promise<string> {
@@ -277,7 +291,7 @@ export async function mintSession(
 
 async function verifySession(
   token: string,
-  env: Pick<Env, 'SESSION_SECRET'>,
+  env: Pick<Env, 'SESSION_SECRET' | 'SESSION_EPOCH'>,
   targetHash: string,
   now = Date.now()
 ): Promise<boolean> {
@@ -312,6 +326,12 @@ export interface Env {
   PASSWORD?: string;
   /** Optional. Signs session cookies; falls back to a key derived from the password hash. */
   SESSION_SECRET?: string;
+  /**
+   * Optional session revocation epoch. Folded into the signing key; bump it to
+   * any new value to invalidate every outstanding session at once ("log out
+   * everywhere"). Unset leaves sessions behaving exactly as before.
+   */
+  SESSION_EPOCH?: string;
   LOGIN_RATE_LIMITER?: RateLimit;
   API_RATE_LIMITER?: RateLimit;
   ASSETS: { fetch: typeof fetch };
