@@ -79,6 +79,7 @@ Set as secrets in the Cloudflare dashboard, never in `wrangler.jsonc`:
 | `PASSWORD` | Login password |
 | `ALLOWED_ORIGIN` | Exact origin allowed by CORS |
 | `SESSION_SECRET` | Optional. Signs session cookies. Unset, the key is derived from the password hash |
+| `SESSION_EPOCH` | Optional. Revocation epoch folded into the signing key. Bump it to any new value to invalidate every outstanding session at once ("log out everywhere"); unset, sessions behave as before |
 
 Three bindings come from `wrangler.jsonc` rather than secrets: `ASSETS`
 (static files), `LOGIN_RATE_LIMITER` and `API_RATE_LIMITER`.

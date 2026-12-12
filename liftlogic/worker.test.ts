@@ -48,6 +48,44 @@ describe('Worker', () => {
     vi.clearAllMocks();
   });
 
+  describe('Session revocation epoch (SESSION_EPOCH)', () => {
+    // SESSION_EPOCH is folded into the signing key. Bumping it must invalidate
+    // every outstanding token; leaving it unset must change nothing, so that
+    // deploying the feature forces no one to log in again.
+    const epochEnv = (epoch?: string) => ({
+      DATABASE_URL: 'dummy',
+      TARGET_HASH: 'testsecret',
+      ...(epoch !== undefined ? { SESSION_EPOCH: epoch } : {}),
+      ASSETS: { fetch: vi.fn() } as any
+    });
+    const probe = (token: string, env: any) =>
+      worker.fetch(createRequest('GET', 'http://localhost/gym-api/session', undefined, token), env, {} as any);
+
+    it('accepts a token verified under the same epoch', async () => {
+      const env = epochEnv('1');
+      expect((await probe(await mintSession(env, 'testsecret'), env)).status).toBe(200);
+    });
+
+    it('revokes every token when the epoch is bumped', async () => {
+      const token = await mintSession(epochEnv('1'), 'testsecret');
+      expect((await probe(token, epochEnv('2'))).status).toBe(401);
+    });
+
+    it('revokes pre-existing no-epoch tokens once an epoch is introduced', async () => {
+      const token = await mintSession(epochEnv(undefined), 'testsecret');
+      expect((await probe(token, epochEnv('1'))).status).toBe(401);
+    });
+
+    it('changes nothing while SESSION_EPOCH is unset (no forced logout on deploy)', async () => {
+      const token = await mintSession(epochEnv(undefined), 'testsecret');
+      expect((await probe(token, epochEnv(undefined))).status).toBe(200);
+    });
+
+    it('treats a blank SESSION_EPOCH as unset', async () => {
+      const token = await mintSession(epochEnv(undefined), 'testsecret');
+      expect((await probe(token, epochEnv('   '))).status).toBe(200);
+    });
+  });
 
   describe('Authentication Endpoints', () => {
     it('blocks GET requests on login/logout paths without auth', async () => {
