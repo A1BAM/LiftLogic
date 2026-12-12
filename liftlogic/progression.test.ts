@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { WorkoutLog } from './types';
-import { epley, groupSessions, recommendFor, recommendNext, repsAt, retention } from './progression';
+import { epley, groupSessions, recommendFor, recommendNext, repsAt, retention, summarise } from './progression';
 
 const ID = 'lift';
 const day = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
@@ -299,5 +299,35 @@ describe('recommendNext', () => {
   it('never suggests a weight at or below zero', () => {
     const r = next('2026-11-10', [15, 15], ['2026-03-01: 5x3 5x3 5x3', '2026-03-03: 5x3 5x3 5x3']);
     expect(r.weight).toBeGreaterThan(0);
+  });
+});
+
+describe('drop sets', () => {
+  const session = (line: string) => groupSessions(history(line), ID)[0];
+
+  it('are left out of the strength estimate and the set count', () => {
+    // Without the drop: median of 84 and 80. With it, 45 would pull it to 80.
+    const s = summarise(session('2026-12-01: 60x12 60x10 30x15'))!;
+    expect(s.weight).toBe(60);
+    expect(s.setCount).toBe(2);
+    expect(s.e1rm).toBe(82);
+  });
+
+  it('do not pass for the missing working set', () => {
+    const r = recommendNext({
+      sessions: groupSessions(history('2026-12-01: 20x14 10x12'), ID),
+      targetSets: 2,
+      repRange: [12, 15],
+      increment: 5,
+      defaultWeight: 20,
+      todayStart: day('2026-12-04')
+    });
+    expect(r.weight).toBe(20);
+    expect(r.reason).toMatch(/stopped at 1 set — get all 2 in/);
+  });
+
+  it('keep a near-weight back-off set as a real set', () => {
+    // 50 is 83% of 60: a lighter working set, not a drop.
+    expect(summarise(session('2026-12-01: 60x10 60x9 50x12'))!.setCount).toBe(3);
   });
 });

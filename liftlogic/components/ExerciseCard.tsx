@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExerciseDef, WorkoutLog, ProgressionRecommendation } from '../types';
 import { Check, MoreHorizontal } from 'lucide-react';
 import { groupSessions, recommendFor, sessionWeight } from '../progression';
-import { PlanSlot, WARMUP, warmupWeight, formatReps, formatRest } from '../workoutPlan';
+import { PlanSlot, WARMUP, warmupWeight, formatReps, formatRest, lastSetCue } from '../workoutPlan';
 
 interface ExerciseCardProps {
   exercise: ExerciseDef;
@@ -182,6 +182,23 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = React.memo(({
           ))}
         </div>
       </div>
+
+      {/* How hard the last set goes, and the drop set's weight: the plan
+          tells you the effort as well as the load. It stays up until the
+          lift is done, and says "This set" once you are on it. */}
+      {slot && !isCompletedToday && (() => {
+        const cue = lastSetCue(slot, onTheBar, exercise.increment, !!recommendation.deload);
+        if (!cue) return null;
+        const onLast = setsToday === targetSetsForSlot - 1;
+        return (
+          <p className="mt-4 text-[14px] leading-relaxed text-cream-200">
+            <span className={`mr-2 text-[13px] uppercase tracking-[0.14em] ${onLast ? 'text-ember' : 'text-cream-400'}`}>
+              {onLast ? 'This set' : 'Last set'}
+            </span>
+            {cue}
+          </p>
+        );
+      })()}
 
       {/* The advice is for deciding what to load. Once a set is in, that
           decision is made, so it gives the space back. */}

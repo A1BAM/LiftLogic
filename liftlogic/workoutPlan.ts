@@ -5,11 +5,13 @@ import { DayType, ExerciseDef, WorkoutLog } from './types';
  *
  * Order is deliberate: compounds first while you are fresh, isolation last.
  *
- * Tuned for size rather than strength: presses at 8-12, isolation at 12-20
- * (growth is much the same anywhere from about 5 to 30 reps taken near
- * failure, and higher reps make a 5 lb jump on a light dumbbell less of a
- * cliff), and at least 90 s between isolation sets, where 60 s was cutting
- * the third set to half the first.
+ * Tuned for size rather than strength, and for a short session: presses at
+ * 8-12 for three sets, isolation at 12-15 for two. Growth comes from sets
+ * taken close to failure, not from the count, so the isolation work is two
+ * hard sets with the last one to failure and a drop set straight after it —
+ * the Essentials-style trade of a set for effort, about ten minutes saved a
+ * session. At least 90 s between isolation sets, where 60 s was cutting the
+ * later sets to half the first.
  * It is data, not something the UI lets you rearrange, so opening a day always
  * presents the same sequence.
  *
@@ -31,6 +33,11 @@ export interface PlanSlot {
   /** Inclusive rep range, e.g. [6, 8]. Progression targets the top of it. */
   reps: [number, number];
   restSeconds: number;
+  /**
+   * After the last set, straight on at about half the weight to failure.
+   * Not a set of its own: no rest before it, and nothing to log.
+   */
+  dropSet?: boolean;
 }
 
 export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
@@ -57,17 +64,17 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
     {
       exerciseId: 'custom-1774374972187',            // Chest Fly
       label: 'Chest Fly',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     },
     {
       exerciseId: 'custom-1769021252364',            // Barbell/Dumbell Lateral Raise
       label: 'Lateral Raise',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     },
     {
       exerciseId: 'TRICEP_PUSHDOWN',
       label: 'Triceps Pulldown',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     }
   ],
   PULL: [
@@ -86,20 +93,19 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
     {
       exerciseId: 'custom-1784413379604',            // Face Pulls
       label: 'Face Pull or Rear Delt Fly',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     },
     {
-      // Side delts were the one show muscle well under the 10-20 weekly sets
-      // that growth tracks with: six a week from Push alone. A second round
-      // here makes it twelve.
+      // Side delts were the one show muscle trained once a week. A second
+      // round here trains them on both days.
       exerciseId: 'CABLE_LATERAL_RAISE',
       label: 'Cable Lateral Raise',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     },
     {
       exerciseId: 'DUMBBELL_CURL',
       label: 'Bicep Curl',
-      sets: 3, reps: [12, 20], restSeconds: 90
+      sets: 2, reps: [12, 15], restSeconds: 90, dropSet: true
     },
     {
       exerciseId: 'custom-1768136654079',            // Abdominal Crunch
@@ -145,6 +151,33 @@ export const WARMUP = {
 export function warmupWeight(workingWeight: number): number {
   const half = workingWeight * WARMUP.workingWeightFraction;
   return Math.max(0, Math.round(half / 5) * 5);
+}
+
+/**
+ * The weight for the drop set: about half the working weight, rounded to a
+ * step you can load, and never nothing.
+ */
+export function dropSetWeight(workingWeight: number, increment: number): number {
+  const step = increment > 0 ? increment : 5;
+  return Math.max(step, Math.round((workingWeight * 0.5) / step) * step);
+}
+
+/**
+ * How hard the last set goes, as one line under a "Last set" label. Every planned lift ends its last
+ * set at failure — the rep numbers assume it, and stopping with reps in hand
+ * makes them climb slower than you do. A light day is the exception: that
+ * session is meant to stop short.
+ */
+export function lastSetCue(
+  slot: PlanSlot,
+  workingWeight: number,
+  increment: number,
+  deload = false
+): string | null {
+  if (deload) return null;
+  return slot.dropSet
+    ? `To failure, then straight down to ${dropSetWeight(workingWeight, increment)} lbs and to failure again. No rest, and no need to log the drop.`
+    : 'To failure.';
 }
 
 /**
