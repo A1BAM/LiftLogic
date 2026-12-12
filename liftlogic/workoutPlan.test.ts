@@ -21,6 +21,7 @@ const PULL_ORDER = [
   'custom-1774216069316',  // Lat Pulldown
   'custom-1774215986619',  // Seated Row
   'custom-1784413379604',  // Face Pull
+  'CABLE_LATERAL_RAISE',   // Cable Lateral Raise
   'DUMBBELL_CURL',         // Bicep Curl
   'custom-1768136654079'   // Ab Crunch
 ];
@@ -31,19 +32,26 @@ describe('workout plan', () => {
     expect(WORKOUT_PLAN.PULL!.map(s => s.exerciseId)).toEqual(PULL_ORDER);
   });
 
-  it('prescribes three sets everywhere, with rest falling as reps rise', () => {
+  it('prescribes three sets everywhere, and no isolation set on under 90 s', () => {
+    expect(WORKOUT_PLAN.PUSH).toHaveLength(5);
+    expect(WORKOUT_PLAN.PULL).toHaveLength(6);
     for (const day of ['PUSH', 'PULL'] as const) {
       const slots = WORKOUT_PLAN[day]!;
-      expect(slots).toHaveLength(5);
       for (const s of slots) {
         expect(s.sets).toBe(3);
         expect(s.reps[0]).toBeLessThanOrEqual(s.reps[1]);
         expect([60, 90, 120]).toContain(s.restSeconds);
+        // 60 s was cutting the third set to half the first.
+        if (s.reps[1] === 20) expect(s.restSeconds).toBeGreaterThanOrEqual(90);
       }
       // The heavy compounds at the top get the longest rest.
       expect(slots[0].restSeconds).toBe(120);
-      expect(slots[4].restSeconds).toBe(60);
     }
+  });
+
+  it('trains side delts on both days', () => {
+    expect(slotFor('PUSH', 'custom-1769021252364')).toBeDefined();
+    expect(slotFor('PULL', 'CABLE_LATERAL_RAISE')).toBeDefined();
   });
 
   it('orders a shuffled day into the planned sequence', () => {
@@ -80,9 +88,9 @@ describe('workout plan', () => {
   it('lists an exercise added later after the plan instead of dropping it', () => {
     const active = [...PULL_ORDER.map(id => ex(id, 'PULL')), ex('custom-new', 'PULL')];
     const planned = planExercisesForDay('PULL', active);
-    expect(planned).toHaveLength(6);
-    expect(planned[5].exercise.id).toBe('custom-new');
-    expect(planned[5].slot).toBeUndefined();
+    expect(planned).toHaveLength(PULL_ORDER.length + 1);
+    expect(planned.at(-1)!.exercise.id).toBe('custom-new');
+    expect(planned.at(-1)!.slot).toBeUndefined();
   });
 
   it('fills a slot with the variant that was swapped in, not the primary', () => {
@@ -159,8 +167,8 @@ describe('workout plan', () => {
   });
 
   it('finds an exercise slot whether it is the primary or an alternative', () => {
-    expect(slotFor('PUSH', 'custom-1784831134576')?.reps).toEqual([6, 8]);
-    expect(slotFor('PUSH', 'CHEST_PRESS')?.reps).toEqual([6, 8]);
+    expect(slotFor('PUSH', 'custom-1784831134576')?.reps).toEqual([8, 12]);
+    expect(slotFor('PUSH', 'CHEST_PRESS')?.reps).toEqual([8, 12]);
     expect(slotFor('PULL', 'SEATED_ROW')?.restSeconds).toBe(120);
     expect(slotFor('PUSH', 'nope')).toBeUndefined();
   });
@@ -189,9 +197,9 @@ describe('workout plan', () => {
   });
 
   it('reads a rep range as a range and a single target as one number', () => {
-    expect(formatReps({ ...WORKOUT_PLAN.PUSH![0] })).toBe('6-8 reps');
-    expect(formatReps({ ...WORKOUT_PLAN.PULL![2] })).toBe('15 reps');
+    expect(formatReps({ ...WORKOUT_PLAN.PUSH![0] })).toBe('8-12 reps');
+    expect(formatReps({ ...WORKOUT_PLAN.PULL![5] })).toBe('15 reps');
     expect(formatRest({ ...WORKOUT_PLAN.PUSH![0] })).toBe('2 min rest');
-    expect(formatRest({ ...WORKOUT_PLAN.PUSH![4] })).toBe('60 sec rest');
+    expect(formatRest({ ...WORKOUT_PLAN.PUSH![4] })).toBe('90 sec rest');
   });
 });

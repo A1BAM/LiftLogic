@@ -20,7 +20,7 @@ const log = (ts: number, weight: number, reps: number, sets = 1): WorkoutLog =>
 
 // A previous session, so the card has a reference to progress from.
 const history = [
-  log(at(3, 12), 135, 8), log(at(3, 11), 135, 8), log(at(3, 10), 135, 8)
+  log(at(3, 12), 135, 10), log(at(3, 11), 135, 10), log(at(3, 10), 135, 10)
 ];
 
 describe('the current lift is unmistakable', () => {
@@ -37,8 +37,8 @@ describe('the current lift is unmistakable', () => {
     );
     // The number ties the card to the same lift in the list below it.
     expect(screen.getByText('01')).toBeInTheDocument();
-    // 3 sets, 6-8 reps, 2 minutes rest, straight off the plan.
-    expect(screen.getByText(/3 × 6-8 reps · 2 min rest/)).toBeInTheDocument();
+    // 3 sets, 8-12 reps, 2 minutes rest, straight off the plan.
+    expect(screen.getByText(/3 × 8-12 reps · 2 min rest/)).toBeInTheDocument();
   });
 
   it('leads with what to put on the bar', () => {
@@ -49,7 +49,7 @@ describe('the current lift is unmistakable', () => {
         slot={pressSlot} position={1}
       />
     );
-    // Last session was 3 x 135 at 8 reps, so the plan says move up.
+    // Last session was 3 x 135 at 10 reps, so the plan says move up.
     expect(screen.getByText(/move up to/i)).toBeInTheDocument();
     expect(screen.getByText('140')).toBeInTheDocument();
   });
@@ -63,7 +63,7 @@ describe('the current lift is unmistakable', () => {
       />
     );
     expect(screen.getByText(/5 min easy bike/i)).toBeInTheDocument();
-    // Last session was 3x135 at 8 reps, so the target is 140 and half is 70.
+    // Last session was 3x135 at 10 reps, so the target is 140 and half is 70.
     const warmup = screen.getByText(/one light set at 70 lbs/i);
     expect(warmup).toBeInTheDocument();
     // Ticking it off is a local checklist, not a logged set.
