@@ -97,4 +97,27 @@ describe('logging a lift through to done', () => {
     expect(done.textContent).toContain('Incline Chest Dumbbells');
     expect(done.textContent).toMatch(/lbs × \d+, \d+, \d+/);
   });
+
+  it('keeps the sheet up after the last fly set to call the drop set, and rests after it', async () => {
+    await openPush();
+    // The fly is further down the day; its row opens the same sheet.
+    fireEvent.click(screen.getByText('Chest Fly'));
+    await screen.findByRole('dialog');
+
+    await addSet(1);
+    fireEvent.submit(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add set 2' }).closest('form')!);
+
+    // The last set does not end the lift: the sheet says what to drop to.
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Drop set · go now');
+    expect(dialog.textContent).toMatch(/10\s*lbs\s*×\s*to failure/);
+    // No rest yet, and nothing more to log.
+    expect(within(dialog).queryByRole('timer')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /Add set/ })).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done — start rest' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // Now the rest runs, for the fly's 90 s.
+    expect(await screen.findByText(/^1:(30|29)$/)).toBeInTheDocument();
+  });
 });

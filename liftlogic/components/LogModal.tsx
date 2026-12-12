@@ -21,6 +21,12 @@ interface LogModalProps {
   onDelete: (logId: string) => void;
   /** The running rest, shown in the header because the sheet covers the timer. */
   restEndTime?: number | null;
+  /**
+   * Set once the last set of a drop-set lift is in: the sheet then says what
+   * to drop to instead of asking for another set. Nothing is logged for it.
+   */
+  dropSetWeight?: number | null;
+  onDropSetDone?: () => void;
 }
 
 /** A number you can either type into or nudge with a thumb. */
@@ -92,7 +98,9 @@ export const LogModal: React.FC<LogModalProps> = ({
   onClose,
   onSave,
   onDelete,
-  restEndTime = null
+  restEndTime = null,
+  dropSetWeight = null,
+  onDropSetDone
 }) => {
   // Determine default values for the input form
   // 1. If we just logged a set today, copy that weight/reps for convenience
@@ -165,6 +173,25 @@ export const LogModal: React.FC<LogModalProps> = ({
         )}
       </div>
 
+      {dropSetWeight !== null ? (
+        // The one thing to do now, read at a glance with no rest in between:
+        // the weight, the effort, and a single button for when it is over.
+        <div className="border-t border-ink-700 px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.75rem)]">
+          <p className="text-[13px] uppercase tracking-[0.14em] text-ember">Drop set · go now</p>
+          <p className="nums mt-2 text-cream-50">
+            <span className="display nums text-[48px] leading-none">{dropSetWeight}</span>
+            <span className="ml-1.5 text-base text-cream-400">lbs</span>
+            <span className="mx-2.5 text-cream-400">×</span>
+            <span className="display text-[28px] leading-none">to failure</span>
+          </p>
+          <p className="mt-3 text-[14px] leading-relaxed text-cream-400">
+            No rest. Drop the weight and keep going until you can't. Nothing to log.
+          </p>
+          <button type="button" onClick={onDropSetDone} className="btn-primary mt-5 w-full py-4 text-[16px]">
+            Done — start rest
+          </button>
+        </div>
+      ) : (
       <form onSubmit={handleAddSet} noValidate className="border-t border-ink-700 px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.75rem)]">
         <div className="grid grid-cols-2 gap-3">
           <Stepper
@@ -193,6 +220,7 @@ export const LogModal: React.FC<LogModalProps> = ({
           Add set {todaysLogs.length + 1}
         </button>
       </form>
+      )}
     </Modal>
   );
 };

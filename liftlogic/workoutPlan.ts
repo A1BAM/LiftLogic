@@ -35,7 +35,8 @@ export interface PlanSlot {
   restSeconds: number;
   /**
    * After the last set, straight on at about half the weight to failure.
-   * Not a set of its own: no rest before it, and nothing to log.
+   * Not a set of its own: no rest before it, and nothing to log. The log
+   * sheet stays up after the last set to say so, and the rest starts after.
    */
   dropSet?: boolean;
 }
@@ -176,7 +177,7 @@ export function lastSetCue(
 ): string | null {
   if (deload) return null;
   return slot.dropSet
-    ? `To failure, then straight down to ${dropSetWeight(workingWeight, increment)} lbs and to failure again. No rest, and no need to log the drop.`
+    ? `To failure, then straight into a drop set at ${dropSetWeight(workingWeight, increment)} lbs.`
     : 'To failure.';
 }
 

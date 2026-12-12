@@ -3,7 +3,7 @@ import { EXERCISES } from './constants';
 import { WorkoutLog, ExerciseDef, DayType } from './types';
 import { ExerciseCard } from './components/ExerciseCard';
 import { ExerciseRow } from './components/ExerciseRow';
-import { planExercisesForDay, isSlotComplete, countLoggedSets, switchOptionsFor, slotFor, WORKOUT_PLAN } from './workoutPlan';
+import { planExercisesForDay, isSlotComplete, countLoggedSets, switchOptionsFor, slotFor, WORKOUT_PLAN, dropSetWeight } from './workoutPlan';
 import { groupSessions, recommendFor } from './progression';
 import { LogModal } from './components/LogModal';
 import { EditSetModal } from './components/EditSetModal';
@@ -44,6 +44,9 @@ const AppScreens: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState('');
 
   // UI State
+  // The drop set after the last set of an isolation lift: its weight while
+  // the log sheet is showing it, null otherwise. Never logged.
+  const [dropWeight, setDropWeight] = useState<number | null>(null);
   const [activeModal, setActiveModal] = useState<'log' | 'actions' | 'history' | 'globalHistory' | 'addExercise' | 'archived' | 'switch' | 'progress' | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseDef | null>(null);
   // Read once, on the first render: where the last page load left off.
@@ -158,26 +161,50 @@ const AppScreens: React.FC = () => {
     setActiveModal('history');
   }, []);
 
+  /** What the maths says for this lift today, from sessions before today. */
+  const todaysSuggestion = useCallback((exercise: ExerciseDef) => recommendFor(
+    exercise,
+    groupSessions(getLogsForExercise(exercise.id), exercise.id),
+    slotFor(workoutDay, exercise.id),
+    getLocalDayBounds().start
+  ), [getLogsForExercise, workoutDay]);
+
+  /** The drop set is done (or skipped): now the rest starts, and the lift is over. */
+  const finishDropSet = useCallback(() => {
+    const slot = selectedExercise ? slotFor(workoutDay, selectedExercise.id) : undefined;
+    setRestEndTime(Date.now() + (slot?.restSeconds ?? 90) * 1000);
+    setDropWeight(null);
+    setActiveModal(null);
+  }, [selectedExercise, workoutDay]);
+
   const handleAddSet = useCallback(async (data: { weight: number; reps: number; sets: number }) => {
     if (!selectedExercise) return;
     try {
       await addLog(selectedExercise.id, data.weight, data.reps);
       navigator.vibrate?.(50);
-      // Start 90s rest timer
+      const slot = slotFor(workoutDay, selectedExercise.id);
+      // Read before this set lands in state, hence the + 1.
+      const finishes = !!slot && countLoggedSets(getTodaysLogs(selectedExercise.id)) + 1 === slot.sets;
+      // On a lift that ends in a drop set, the last set is not the end: the
+      // sheet stays up and says what to drop to, and the rest waits until the
+      // drop is done. Moving on at once was how the drop got lost. A light
+      // day has no drop set — that session is meant to stop short.
+      if (finishes && slot?.dropSet && !todaysSuggestion(selectedExercise).deload) {
+        setDropWeight(dropSetWeight(data.weight, selectedExercise.increment));
+        // Any rest still counting from the set before would contradict "go now".
+        setRestEndTime(null);
+        return;
+      }
       // Rest comes from the plan: two minutes on the compounds, less on the
       // isolation work. Falls back to 90s for days without a plan.
-      const slot = slotFor(workoutDay, selectedExercise.id);
       setRestEndTime(Date.now() + (slot?.restSeconds ?? 90) * 1000);
       // The set that finishes the lift closes the sheet: the card behind it
       // has already moved on to the next one, and that is where you go next.
-      // Read before this set lands in state, hence the + 1.
-      if (slot && countLoggedSets(getTodaysLogs(selectedExercise.id)) + 1 === slot.sets) {
-        setActiveModal(null);
-      }
+      if (finishes) setActiveModal(null);
     } catch (err) {
       notify("Not saved", "That set did not reach the cloud. Check your connection and log it again.");
     }
-  }, [selectedExercise, addLog, workoutDay, getTodaysLogs]);
+  }, [selectedExercise, addLog, workoutDay, getTodaysLogs, todaysSuggestion]);
 
   const handleDeleteLog = useCallback(async (logId: string) => {
     try {
@@ -702,13 +729,10 @@ const AppScreens: React.FC = () => {
           exercise={selectedExercise}
           todaysLogs={getTodaysLogs(selectedExercise.id)}
           lastSessionLogs={getLastSessionLogs(selectedExercise.id)}
-          suggestion={recommendFor(
-            selectedExercise,
-            groupSessions(getLogsForExercise(selectedExercise.id), selectedExercise.id),
-            slotFor(workoutDay, selectedExercise.id),
-            getLocalDayBounds().start
-          )}
-          onClose={() => setActiveModal(null)}
+          suggestion={todaysSuggestion(selectedExercise)}
+          dropSetWeight={dropWeight}
+          onDropSetDone={finishDropSet}
+          onClose={dropWeight !== null ? finishDropSet : () => setActiveModal(null)}
           onSave={handleAddSet}
           onDelete={handleDeleteLog}
           restEndTime={restEndTime}
