@@ -27,59 +27,42 @@ describe('the current lift is unmistakable', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
   afterEach(() => { vi.useRealTimers(); cleanup(); });
 
-  it('shows its position in the day and the prescription', () => {
-    render(
-      <ExerciseCard
-        exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onMoreClick={() => {}}
-        slot={pressSlot} position={1} showWarmup
-      />
-    );
-    // The number ties the card to the same lift in the list below it.
-    expect(screen.getByText('01')).toBeInTheDocument();
-    // 3 sets, 8-12 reps, 2 minutes rest, straight off the plan.
-    expect(screen.getByText(/3 × 8-12 reps · 2 min rest/)).toBeInTheDocument();
-  });
+  function showPress(logs: WorkoutLog[] = history) {
+    const onLogClick = vi.fn();
+    render(<ExerciseCard exercise={press} exerciseLogs={logs} onLogClick={onLogClick}
+      onMoreClick={() => {}} slot={pressSlot} />);
+    return onLogClick;
+  }
 
-  it('leads with what to put on the bar', () => {
-    render(
-      <ExerciseCard
-        exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onMoreClick={() => {}}
-        slot={pressSlot} position={1}
-      />
-    );
-    // Last session was 3 x 135 at 10 reps, so the plan says move up.
-    expect(screen.getByText(/move up to/i)).toBeInTheDocument();
+  it('shows one target without repeating the prescription', () => {
+    showPress();
+    expect(screen.getByRole('heading', { name: press.name })).toBeInTheDocument();
+    expect(screen.getByText('Aim for')).toBeInTheDocument();
     expect(screen.getByText('140')).toBeInTheDocument();
+    expect(screen.getByLabelText('0 of 3 sets done')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Lift 01|8-12 reps|2 min rest|Last time|Last set|Add a rep/i);
   });
 
-  it('offers the warm-up at roughly half the working weight, and does not log it', () => {
-    render(
-      <ExerciseCard
-        exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onMoreClick={() => {}}
-        slot={pressSlot} position={1} showWarmup
-      />
-    );
-    expect(screen.getByText(/5 min easy bike/i)).toBeInTheDocument();
-    // Last session was 3x135 at 10 reps, so the target is 140 and half is 70.
-    const warmup = screen.getByText(/one light set at 70 lbs/i);
-    expect(warmup).toBeInTheDocument();
-    // Ticking it off is a local checklist, not a logged set.
-    fireEvent.click(warmup);
-    expect(screen.getByText(/5 min easy bike/i)).toBeInTheDocument();
+  it('offers only logging and more actions before the first set', () => {
+    const logClick = showPress();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', {name: 'More actions'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Log a set'}));
+    expect(logClick).toHaveBeenCalledWith(press);
   });
 
-  it('shows the warm-up on the first lift only', () => {
-    render(
-      <ExerciseCard
-        exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onMoreClick={() => {}}
-        slot={pressSlot} position={1} showWarmup={false}
-      />
-    );
-    expect(screen.queryByText(/5 min easy bike/i)).not.toBeInTheDocument();
+  it('omits the warm-up checklist', () => {
+    showPress([]);
+    expect(document.body.textContent).not.toMatch(/warm up|easy bike|one light set/i);
+    expect(screen.getByLabelText('0 of 3 sets done')).toBeInTheDocument();
+  });
+
+  it('keeps the logged weight and highlights the next set', () => {
+    showPress([log(at(0, 9), 125, 9), ...history]);
+    expect(screen.getByText('On the bar')).toBeInTheDocument();
+    expect(screen.getByText('125')).toBeInTheDocument();
+    expect(screen.getByText('2')).toHaveClass('current');
+    expect(screen.getByRole('button', {name:'Log set 2'})).toBeInTheDocument();
   });
 });
 
@@ -157,7 +140,7 @@ describe('advancing to the next lift', () => {
   });
 });
 
-describe('the card says how hard the last set goes', () => {
+describe('set markers replace the written cues', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
   afterEach(() => { vi.useRealTimers(); cleanup(); });
 
@@ -170,38 +153,31 @@ describe('the card says how hard the last set goes', () => {
     ({ id: `f-${ts}`, exerciseId: fly.id, timestamp: ts, weight, reps, sets: 1 });
   const flyHistory = [flyLog(at(3, 11), 20, 13), flyLog(at(3, 10), 20, 14)];
 
-  it('gives the drop-set weight on an isolation lift', () => {
-    render(
-      <ExerciseCard exercise={fly} exerciseLogs={flyHistory}
-        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
-    );
-    expect(screen.getByText(/2 × 12-15 reps · 90 sec rest/)).toBeInTheDocument();
-    expect(screen.getByText('Last set')).toBeInTheDocument();
-    expect(screen.getByText(/straight into a drop set at 10 lbs/)).toBeInTheDocument();
+  it('shows the two set markers without previewing drop instructions', () => {
+    render(<ExerciseCard exercise={fly} exerciseLogs={flyHistory}
+      onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} />);
+    expect(screen.getByLabelText('0 of 2 sets done')).toBeInTheDocument();
+    expect(screen.getByText('1')).toHaveClass('current');
+    expect(document.body.textContent).not.toMatch(/drop set|last set|90 sec rest/i);
   });
 
-  it('says "This set" once you are on the last one, and goes when the lift is done', () => {
+  it('marks the final set and then completion', () => {
     const today = [flyLog(at(0, 9), 20, 14)];
-    const { unmount } = render(
-      <ExerciseCard exercise={fly} exerciseLogs={[...today, ...flyHistory]}
-        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
-    );
-    expect(screen.getByText('This set')).toBeInTheDocument();
-    unmount();
-
-    render(
-      <ExerciseCard exercise={fly} exerciseLogs={[flyLog(at(0, 10), 20, 13), ...today, ...flyHistory]}
-        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
-    );
-    expect(screen.queryByText('This set')).toBeNull();
-    expect(screen.queryByText('Last set')).toBeNull();
+    const card = (logs: WorkoutLog[]) => <ExerciseCard exercise={fly} exerciseLogs={logs}
+      onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} />;
+    const { rerender } = render(card([...today, ...flyHistory]));
+    expect(screen.getByText('2')).toHaveClass('current');
+    expect(screen.getByLabelText('1 of 2 sets done')).toBeInTheDocument();
+    rerender(card([flyLog(at(0, 10), 20, 13), ...today, ...flyHistory]));
+    expect(screen.getByLabelText('2 of 2 sets done')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
+    expect(document.querySelector('.set-marker.current')).toBeNull();
   });
 
-  it('asks only for failure on a compound', () => {
-    render(
-      <ExerciseCard exercise={press} exerciseLogs={history}
-        onLogClick={() => {}} onMoreClick={() => {}} slot={pressSlot} position={1} />
-    );
-    expect(screen.getByText('To failure.')).toBeInTheDocument();
+  it('keeps the compound target free of coaching text', () => {
+    render(<ExerciseCard exercise={press} exerciseLogs={history}
+      onLogClick={() => {}} onMoreClick={() => {}} slot={pressSlot} />);
+    expect(document.body.textContent).not.toMatch(/failure|earns|last set/i);
+    expect(screen.getByRole('button', {name: 'Log a set'})).toBeInTheDocument();
   });
 });

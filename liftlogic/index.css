@@ -124,3 +124,195 @@
 [role='dialog'] * {
   overscroll-behavior: contain;
 }
+
+/* The page itself stretches to the home indicator. On shorter Safari
+   windows the content can scroll without a fixed bar covering the cards. */
+.summit {
+  max-width: 448px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  --gutter: clamp(16px,5vw,23px);
+  --muted: #b9afa1;
+  --gold: #f2b55d;
+}
+.landscape {
+  position: relative;
+  isolation: isolate;
+  height: clamp(207px,58.5vw,261px);
+  padding: 8px var(--gutter) 0;
+}
+.landscape img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: -1;
+}
+.dateline, .week h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: .12em;
+  color: var(--muted);
+}
+.dateline button {
+  margin-left: auto;
+  margin-right: -6px;
+  border-radius: 100%;
+}
+.landscape h1 {
+  font-size: clamp(32px, 9.8vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -.034em;
+}
+.landscape h1 b { color: var(--gold); font-weight: 400; }
+.week { margin: auto var(--gutter); padding: 6px 0 12px; }
+.week h2 { justify-content: center; gap: 16px; }
+.week h2::before, .week h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #322d27;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 15px 0 0;
+}
+.metrics > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.12;
+  gap: 5px;
+}
+.metrics > div + div { border-left: 1px solid #322d27; }
+.metrics .display {
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -.03em;
+}
+.metrics span + span { font-size: 13px; color: var(--muted); }
+.week p {
+  margin: 16px auto 0;
+  max-width: 28ch;
+  text-align: center;
+  text-wrap: balance;
+}
+.workouts {
+  display: grid;
+  gap: 11px;
+  padding: 12px var(--gutter) 20px;
+  margin-block: auto;
+}
+.split {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 14px 16px 14px 20px;
+  min-height: 94px;
+  color: var(--muted);
+}
+.details { flex: 1; min-width: 0; }
+.split-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.split-head .display {
+  font-size: 27px;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+.stamp {
+  font-size: 13px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.muscles {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.split.next { background: #231a11; border-color: #865829; }
+.next > svg, .reason { color: var(--gold); }
+.reason {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.reason span:last-child::first-letter { text-transform: uppercase; }
+.done .stamp { color: #9ec47c; }
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid #322d27;
+  background: #141210;
+  padding: 7px 9px calc(env(safe-area-inset-bottom) + 7px);
+}
+.quick > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 56px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.quick svg { stroke-width: 1.65; }
+.quick span { color: var(--gold); }
+.quick button:active { color: #f7f3ec; }
+@media (max-width:374px) {
+  .split { padding-inline: 16px 12px; gap: 7px; }
+  .muscles { font-size: 13px; }
+  .dateline { font-size: 11px; }
+}
+
+@media (max-height:760px) and (min-width:360px) {
+  .landscape { height: 211px; padding-top: 0; }
+  .split { min-height: 85px; padding-block: 11px; }
+  .workouts { gap: 8px; padding-bottom: 14px; }
+  .quick { padding-block: 4px calc(env(safe-area-inset-bottom) + 4px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes dawn { from { opacity: 0; transform: translateY(5px) } }
+  .landscape img { animation: dawn .6s ease-out both; }
+}
+
+.lift .target { border-top: 1px solid #322d27; padding-top: 17px; }
+.set-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #534b40;
+  border-radius: 50%;
+  font: 500 13px system-ui;
+  color: #b9afa1;
+}
+.set-marker.current {
+  color: #ffc06b;
+  border-color: #bb7d32;
+  background: #372617;
+}
+.set-marker.logged {
+  color: #171512;
+  background: #9ec47c;
+  border-color: #9ec47c;
+}

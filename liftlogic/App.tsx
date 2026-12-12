@@ -620,11 +620,11 @@ const AppScreens: React.FC = () => {
           >
             <ChevronLeft size={22} />
           </button>
-          <h1 className="display flex-1 text-[20px] capitalize">
+          <h1 className="display flex-1 text-[25px] capitalize">
             {workoutDay.toLowerCase()}
           </h1>
           {hasPlan && (
-            <span className="nums mr-1 text-[14px] font-medium text-cream-400">
+            <span className="nums mr-1 text-[14px] font-medium text-ember">
               {doneCount}/{plannedExercises.length}
             </span>
           )}
@@ -658,7 +658,7 @@ const AppScreens: React.FC = () => {
 
       <main className="relative mx-auto max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+8rem)] screen-in">
         {displayedExercisesWithLogs.map(({ exercise, logs: exerciseLogs }, i) => {
-          const { slot, position } = plannedExercises[i];
+          const { slot } = plannedExercises[i];
           // On a planned day only the current lift gets a full card; the rest
           // are quiet rows underneath, so opening the app answers "what am I
           // walking to" without reading a list.
@@ -673,8 +673,6 @@ const AppScreens: React.FC = () => {
               onLogClick={handleLogClick}
               onMoreClick={handleMoreClick}
               slot={slot}
-              position={hasPlan ? position : undefined}
-              showWarmup={hasPlan && i === 0}
             />
           );
         })}
