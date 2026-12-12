@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   WORKOUT_PLAN, planExercisesForDay, warmupWeight, formatReps, formatRest,
-  switchOptionsFor, slotFor
+  switchOptionsFor, slotFor, dropSetWeight, lastSetCue
 } from './workoutPlan';
 import { ExerciseDef, DayType } from './types';
 
@@ -32,17 +32,22 @@ describe('workout plan', () => {
     expect(WORKOUT_PLAN.PULL!.map(s => s.exerciseId)).toEqual(PULL_ORDER);
   });
 
-  it('prescribes three sets everywhere, and no isolation set on under 90 s', () => {
+  it('prescribes three sets on the compounds and two hard sets plus a drop on isolation', () => {
     expect(WORKOUT_PLAN.PUSH).toHaveLength(5);
     expect(WORKOUT_PLAN.PULL).toHaveLength(6);
     for (const day of ['PUSH', 'PULL'] as const) {
       const slots = WORKOUT_PLAN[day]!;
       for (const s of slots) {
-        expect(s.sets).toBe(3);
         expect(s.reps[0]).toBeLessThanOrEqual(s.reps[1]);
         expect([60, 90, 120]).toContain(s.restSeconds);
-        // 60 s was cutting the third set to half the first.
-        if (s.reps[1] === 20) expect(s.restSeconds).toBeGreaterThanOrEqual(90);
+        if (s.dropSet) {
+          // Isolation: two sets of 12-15, never under 90 s apart.
+          expect(s.sets).toBe(2);
+          expect(s.reps).toEqual([12, 15]);
+          expect(s.restSeconds).toBeGreaterThanOrEqual(90);
+        } else {
+          expect(s.sets).toBe(3);
+        }
       }
       // The heavy compounds at the top get the longest rest.
       expect(slots[0].restSeconds).toBe(120);
@@ -201,5 +206,28 @@ describe('workout plan', () => {
     expect(formatReps({ ...WORKOUT_PLAN.PULL![5] })).toBe('15 reps');
     expect(formatRest({ ...WORKOUT_PLAN.PUSH![0] })).toBe('2 min rest');
     expect(formatRest({ ...WORKOUT_PLAN.PUSH![4] })).toBe('90 sec rest');
+  });
+});
+
+describe('the last set', () => {
+  const fly = WORKOUT_PLAN.PUSH!.find(s => s.label === 'Chest Fly')!;
+  const press = WORKOUT_PLAN.PUSH![0];
+
+  it('drops to about half, on a weight you can load', () => {
+    expect(dropSetWeight(20, 5)).toBe(10);
+    expect(dropSetWeight(25, 5)).toBe(15);
+    expect(dropSetWeight(25, 2.5)).toBe(12.5);
+    expect(dropSetWeight(5, 5)).toBe(5);
+    expect(dropSetWeight(30, 0)).toBe(15);
+  });
+
+  it('asks for failure, with the drop weight on isolation lifts', () => {
+    expect(lastSetCue(press, 140, 5)).toBe('To failure.');
+    expect(lastSetCue(fly, 20, 5)).toContain('straight down to 10 lbs');
+  });
+
+  it('says nothing on a light day, which is meant to stop short', () => {
+    expect(lastSetCue(fly, 20, 5, true)).toBeNull();
+    expect(lastSetCue(press, 140, 5, true)).toBeNull();
   });
 });

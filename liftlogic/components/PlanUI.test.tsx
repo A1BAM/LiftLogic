@@ -156,3 +156,52 @@ describe('advancing to the next lift', () => {
     expect(isSlotComplete([todayLog(3)], undefined)).toBe(true);
   });
 });
+
+describe('the card says how hard the last set goes', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); cleanup(); });
+
+  const fly: ExerciseDef = {
+    id: 'custom-1774374972187', name: 'Chest Fly', muscleGroup: 'Chest',
+    defaultWeight: 20, increment: 5, targetReps: 12, dayType: 'PUSH'
+  };
+  const flySlot = WORKOUT_PLAN.PUSH!.find(s => s.exerciseId === fly.id)!;
+  const flyLog = (ts: number, weight: number, reps: number): WorkoutLog =>
+    ({ id: `f-${ts}`, exerciseId: fly.id, timestamp: ts, weight, reps, sets: 1 });
+  const flyHistory = [flyLog(at(3, 11), 20, 13), flyLog(at(3, 10), 20, 14)];
+
+  it('gives the drop-set weight on an isolation lift', () => {
+    render(
+      <ExerciseCard exercise={fly} exerciseLogs={flyHistory}
+        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
+    );
+    expect(screen.getByText(/2 × 12-15 reps · 90 sec rest/)).toBeInTheDocument();
+    expect(screen.getByText('Last set')).toBeInTheDocument();
+    expect(screen.getByText(/straight down to 10 lbs and to failure again/)).toBeInTheDocument();
+  });
+
+  it('says "This set" once you are on the last one, and goes when the lift is done', () => {
+    const today = [flyLog(at(0, 9), 20, 14)];
+    const { unmount } = render(
+      <ExerciseCard exercise={fly} exerciseLogs={[...today, ...flyHistory]}
+        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
+    );
+    expect(screen.getByText('This set')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <ExerciseCard exercise={fly} exerciseLogs={[flyLog(at(0, 10), 20, 13), ...today, ...flyHistory]}
+        onLogClick={() => {}} onMoreClick={() => {}} slot={flySlot} position={3} />
+    );
+    expect(screen.queryByText('This set')).toBeNull();
+    expect(screen.queryByText('Last set')).toBeNull();
+  });
+
+  it('asks only for failure on a compound', () => {
+    render(
+      <ExerciseCard exercise={press} exerciseLogs={history}
+        onLogClick={() => {}} onMoreClick={() => {}} slot={pressSlot} position={1} />
+    );
+    expect(screen.getByText('To failure.')).toBeInTheDocument();
+  });
+});

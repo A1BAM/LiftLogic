@@ -52,6 +52,11 @@ import { ExerciseDef, ProgressionRecommendation, WorkoutLog } from './types';
  *    does not nag. Nothing is stored; the session after is recognised by
  *    asking what this function said the day before.
  *
+ * 7. Drop sets. A set under 70% of the day's working weight is a drop set:
+ *    the plan asks for one straight after the last set of the isolation
+ *    lifts, and it is left out of everything above — the strength estimate,
+ *    the set count, the total. It is not a measure of what you can lift.
+ *
  * Height and bodyweight are deliberately not inputs. They help guess a
  * stranger's starting point; once a lift has even one logged session, that
  * session predicts the next one far better than any body measurement.
@@ -77,6 +82,9 @@ export interface ProgressionInput {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Sets lighter than this share of the working weight are drop sets. */
+export const DROP_SET_BELOW = 0.7;
 
 /** Days of no training before strength starts to drift. */
 const GRACE_DAYS = 14;
@@ -195,9 +203,13 @@ export function workTotal(summary: Summary, count: number): number {
 }
 
 export function summarise(session: Session): Summary | null {
-  const sets = setsOf(session);
-  if (sets.length === 0) return null;
-  const weight = workingWeight(sets);
+  const all = setsOf(session);
+  if (all.length === 0) return null;
+  const weight = workingWeight(all);
+  // A drop set (straight on at about half the weight after the last set) is
+  // extra work, not a measure of strength: counted, it drags the median down
+  // and passes for a working set.
+  const sets = all.filter(s => s.weight >= weight * DROP_SET_BELOW);
   const reps = sets.filter(s => s.weight === weight).map(s => s.reps);
   return {
     weight,
