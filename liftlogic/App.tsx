@@ -3,7 +3,7 @@ import { EXERCISES } from './constants';
 import { WorkoutLog, ExerciseDef, DayType } from './types';
 import { ExerciseCard } from './components/ExerciseCard';
 import { ExerciseRow } from './components/ExerciseRow';
-import { planExercisesForDay, isSlotComplete, switchOptionsFor, slotFor, WORKOUT_PLAN } from './workoutPlan';
+import { planExercisesForDay, isSlotComplete, countLoggedSets, switchOptionsFor, slotFor, WORKOUT_PLAN } from './workoutPlan';
 import { groupSessions, recommendFor } from './progression';
 import { LogModal } from './components/LogModal';
 import { EditSetModal } from './components/EditSetModal';
@@ -18,7 +18,7 @@ import { ExerciseActionsSheet } from './components/ExerciseActionsSheet';
 import { RestTimer } from './components/RestTimer';
 import { LockScreen } from './components/LockScreen';
 import { HomeScreen } from './components/HomeScreen';
-import { ChevronLeft, Loader2, AlertCircle, Plus, ClipboardList, TrendingUp } from 'lucide-react';
+import { ChevronLeft, Loader2, AlertCircle, Plus } from 'lucide-react';
 import { useWorkoutData } from './hooks/useWorkoutData';
 import { useBackToClose } from './hooks/useBackToClose';
 import { authService } from './services/authService';
@@ -28,6 +28,15 @@ import { ParsedBackup } from './utils/backup';
 import { loadResume, saveResume } from './utils/resume';
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
+/** A day's sets as "155 lbs × 7, 5, 5", oldest first; null if there are none. */
+function summariseSets(logs: WorkoutLog[]): string | null {
+  if (logs.length === 0) return null;
+  const sets = [...logs].sort((a, b) => a.timestamp - b.timestamp);
+  return sets.every(l => l.weight === sets[0].weight)
+    ? `${sets[0].weight} lbs × ${sets.map(l => l.reps).join(', ')}`
+    : sets.map(l => `${l.weight} × ${l.reps}`).join(' · ');
+}
 
 const AppScreens: React.FC = () => {
   // Auth State
@@ -157,14 +166,18 @@ const AppScreens: React.FC = () => {
       // Start 90s rest timer
       // Rest comes from the plan: two minutes on the compounds, less on the
       // isolation work. Falls back to 90s for days without a plan.
-      const restSeconds = plannedExercises.find(
-        p => p.exercise.id === selectedExercise?.id
-      )?.slot?.restSeconds ?? 90;
-      setRestEndTime(Date.now() + restSeconds * 1000);
+      const slot = slotFor(workoutDay, selectedExercise.id);
+      setRestEndTime(Date.now() + (slot?.restSeconds ?? 90) * 1000);
+      // The set that finishes the lift closes the sheet: the card behind it
+      // has already moved on to the next one, and that is where you go next.
+      // Read before this set lands in state, hence the + 1.
+      if (slot && countLoggedSets(getTodaysLogs(selectedExercise.id)) + 1 === slot.sets) {
+        setActiveModal(null);
+      }
     } catch (err) {
       notify("Not saved", "That set did not reach the cloud. Check your connection and log it again.");
     }
-  }, [selectedExercise, addLog]);
+  }, [selectedExercise, addLog, workoutDay, getTodaysLogs]);
 
   const handleDeleteLog = useCallback(async (logId: string) => {
     try {
@@ -427,6 +440,15 @@ const AppScreens: React.FC = () => {
     [allExercises]
   );
 
+  /** Days whose whole running order is already logged today. */
+  const finishedToday = useMemo(() =>
+    (Object.keys(WORKOUT_PLAN) as DayType[]).filter(day => {
+      const plan = planExercisesForDay(day, activeExercises.filter(e => e.dayType === day));
+      return plan.length > 0 &&
+        plan.every(({ exercise, slot }) => isSlotComplete(getTodaysLogs(exercise.id), slot));
+    }),
+  [activeExercises, getTodaysLogs]);
+
   // The lifts the Progress sheet reports on: the open day's running order, or
   // from the home screen every day's. The plan's own choice of variant, so a
   // slot's unused alternative does not turn up as "not enough data".
@@ -442,17 +464,18 @@ const AppScreens: React.FC = () => {
   // when it was last done, from the same arithmetic as the card.
   const rowPreviews = useMemo(() => {
     const today = getLocalDayBounds().start;
-    const previews: Record<string, { weight: number; lastDone: string | null }> = {};
+    const previews: Record<string, { weight: number; lastDone: string | null; today: string | null }> = {};
     for (const { exercise, slot } of plannedExercises) {
       const sessions = groupSessions(getLogsForExercise(exercise.id), exercise.id);
       const last = sessions.find(s => s.dayStart < today);
       previews[exercise.id] = {
         weight: recommendFor(exercise, sessions, slot, today).weight,
-        lastDone: last ? shortDate.format(last.dayStart) : null
+        lastDone: last ? shortDate.format(last.dayStart) : null,
+        today: summariseSets(getTodaysLogs(exercise.id))
       };
     }
     return previews;
-  }, [plannedExercises, getLogsForExercise]);
+  }, [plannedExercises, getLogsForExercise, getTodaysLogs]);
 
 
   // --- RENDERING ---
@@ -511,6 +534,7 @@ const AppScreens: React.FC = () => {
       <div className="screen-in">
         <HomeScreen
           lastTrained={lastTrainedByDay}
+          finishedToday={finishedToday}
           week={week}
           onPick={setWorkoutDay}
           onJournal={() => setActiveModal('globalHistory')}
@@ -577,28 +601,28 @@ const AppScreens: React.FC = () => {
               {doneCount}/{plannedExercises.length}
             </span>
           )}
+          {/* Words, not a chart and a clipboard: the icons made you guess. */}
           <button
             onClick={() => setActiveModal('progress')}
-            className="btn-quiet p-2"
-            title="Progress"
-            aria-label="View Progress"
+            className="btn-quiet px-2.5 text-[14px]"
           >
-            <TrendingUp size={19} />
+            Progress
           </button>
           <button
             onClick={() => setActiveModal('globalHistory')}
-            className="btn-quiet p-2"
-            title="View Workout Journal"
-            aria-label="View Workout Journal"
+            className="btn-quiet px-2.5 text-[14px]"
           >
-            <ClipboardList size={19} />
+            Journal
           </button>
         </div>
         {/* How far through the day you are, as one hairline. */}
         {hasPlan && (
           <div className="mx-auto h-0.5 max-w-md bg-ink-700">
             <div
-              className="h-0.5 bg-ember transition-[width] duration-500"
+              // Ember while the day is under way, sage once it is finished.
+              className={`h-0.5 transition-[width] duration-500 ${
+                doneCount === plannedExercises.length ? 'bg-sage' : 'bg-ember'
+              }`}
               style={{ width: `${(doneCount / plannedExercises.length) * 100}%` }}
             />
           </div>
@@ -630,27 +654,34 @@ const AppScreens: React.FC = () => {
 
         {hasPlan && (
           <div className="mt-8">
-            {currentIndex !== null && (
-              <p className="mb-2 px-1 text-[13px] uppercase tracking-[0.14em] text-cream-400">Up next</p>
-            )}
-            <div className="panel px-4">
-            {plannedExercises.map(({ exercise, slot, position }, i) => {
-              if (currentIndex === i) return null;
+            {/* What is left, then what is done, each under its own heading:
+                a finished lift under "Up next" read as one still to do. */}
+            {([['Up next', false], ['Done', true]] as const).map(([heading, finished]) => {
+              const rows = plannedExercises.filter(({ exercise, slot }, i) =>
+                i !== currentIndex && isSlotComplete(getTodaysLogs(exercise.id), slot) === finished
+              );
+              if (rows.length === 0) return null;
               return (
-                <ExerciseRow
-                  key={exercise.id}
-                  exercise={exercise}
-                  slot={slot}
-                  position={position}
-                  isComplete={isSlotComplete(getTodaysLogs(exercise.id), slot)}
-                  onLogClick={handleLogClick}
-                  preview={rowPreviews[exercise.id]}
-                />
+                <section key={heading} className="mb-6">
+                  <p className="mb-2 px-1 text-[13px] uppercase tracking-[0.14em] text-cream-400">{heading}</p>
+                  <div className="panel px-4">
+                    {rows.map(({ exercise, slot, position }) => (
+                      <ExerciseRow
+                        key={exercise.id}
+                        exercise={exercise}
+                        slot={slot}
+                        position={position}
+                        isComplete={finished}
+                        onLogClick={handleLogClick}
+                        preview={rowPreviews[exercise.id]}
+                      />
+                    ))}
+                  </div>
+                </section>
               );
             })}
-            </div>
             {currentIndex === null && (
-              <p className="display pt-7 text-center text-[19px] text-sage">
+              <p className="display pt-1 text-center text-[19px] text-sage">
                 That is the whole day. Well done.
               </p>
             )}
@@ -680,6 +711,7 @@ const AppScreens: React.FC = () => {
           onClose={() => setActiveModal(null)}
           onSave={handleAddSet}
           onDelete={handleDeleteLog}
+          restEndTime={restEndTime}
         />
       )}
 
@@ -726,6 +758,7 @@ const AppScreens: React.FC = () => {
       {editingLog && (
         <EditSetModal
           log={editingLog}
+          exerciseName={allExercises.find(e => e.id === editingLog.exerciseId)?.name}
           onClose={() => setEditingLog(null)}
           onSave={handleEditLog}
           onDelete={handleDeleteEditingLog}

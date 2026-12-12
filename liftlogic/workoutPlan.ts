@@ -1,7 +1,7 @@
 import { DayType, ExerciseDef, WorkoutLog } from './types';
 
 /**
- * The fixed Push/Pull running order.
+ * The fixed Push/Pull/Legs running order.
  *
  * Order is deliberate: compounds first while you are fresh, isolation last.
  * It is data, not something the UI lets you rearrange, so opening a day always
@@ -91,6 +91,31 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
       exerciseId: 'custom-1768136654079',            // Abdominal Crunch
       label: 'Ab Crunch',
       sets: 3, reps: [15, 15], restSeconds: 60
+    }
+  ],
+  // Rarely trained, but when it is, it gets the same treatment as the other
+  // two: one card at a time, a counter, and rests to match. Without a plan the
+  // day was four identical full cards.
+  LEGS: [
+    {
+      exerciseId: 'custom-1768959492175',            // Hack Squat
+      label: 'Hack Squat',
+      sets: 3, reps: [8, 10], restSeconds: 120
+    },
+    {
+      exerciseId: 'custom-1768959532736',            // Hamstring Curl
+      label: 'Hamstring Curl',
+      sets: 3, reps: [10, 12], restSeconds: 90
+    },
+    {
+      exerciseId: 'custom-1768959561580',            // Leg Extension
+      label: 'Leg Extension',
+      sets: 3, reps: [12, 15], restSeconds: 60
+    },
+    {
+      exerciseId: 'custom-1768959628802',            // Calf Raises
+      label: 'Calf Raise',
+      sets: 3, reps: [12, 15], restSeconds: 60
     }
   ]
 };

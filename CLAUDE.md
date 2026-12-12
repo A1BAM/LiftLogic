@@ -39,7 +39,7 @@ MCP tools are never invoked autonomously.
 ## Layout
 
 - `liftlogic/App.tsx` — the whole UI shell: auth gate, day selection, workout view.
-- `liftlogic/workoutPlan.ts` — the fixed Push/Pull running order, keyed on
+- `liftlogic/workoutPlan.ts` — the fixed Push/Pull/Legs running order, keyed on
   exercise IDs (never names, so renaming a lift cannot detach its history).
 - `liftlogic/progression.ts` — what to put on the bar next: pure arithmetic on
   logged sets (Epley e1RM, time-off decay, loadable steps). No network, no
