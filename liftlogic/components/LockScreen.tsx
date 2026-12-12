@@ -18,7 +18,6 @@ export const LockScreen: React.FC<LockScreenProps> = ({ password, onPasswordChan
     <div className="flex min-h-[100dvh] flex-col justify-center px-6">
       <div className="mx-auto w-full max-w-sm">
         <h1 className="display text-[26px]">LiftLogic</h1>
-        <p className="mt-1.5 text-[14px] text-cream-400">Locked for now.</p>
 
         <form onSubmit={onSubmit} className="mt-7">
           <div className="well relative flex items-center px-4 focus-within:border-cream-600">

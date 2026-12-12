@@ -10,7 +10,9 @@ describe('App', () => {
   it('renders the locked screen initially', () => {
     render(<App />);
     expect(screen.getByText('LiftLogic')).toBeTruthy();
-    expect(screen.getByText('Locked for now.')).toBeTruthy();
+    expect(screen.queryByText('Locked for now.')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Enter password to unlock')).toBeRequired();
+    expect(screen.getByRole('button', { name: 'Unlock app' })).toBeInTheDocument();
   });
 
   it('toggles password visibility when the show/hide password button is clicked', () => {
