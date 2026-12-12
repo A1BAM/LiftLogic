@@ -328,6 +328,19 @@ describe('Worker', () => {
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://liftlogic.app');
       expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
     });
+
+    it('omits Access-Control-Allow-Credentials when no origin is reflected', async () => {
+      // A request whose Origin is not whitelisted gets a 401 with no
+      // Allow-Origin — and must not carry a dangling credentials header.
+      const request = new Request('http://localhost/gym-api/', {
+        headers: new Headers({ Origin: 'https://evil.example' })
+      });
+      const env = { DATABASE_URL: 'dummy', TARGET_HASH: 'testsecret', ALLOWED_ORIGIN: 'https://liftlogic.app' as any, ASSETS: { fetch: vi.fn() } as any };
+      const response = await worker.fetch(request, env, {} as any);
+      expect(response.status).toBe(401);
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+      expect(response.headers.get('Access-Control-Allow-Credentials')).toBeNull();
+    });
   });
 
   describe('Authentication', () => {
@@ -724,10 +737,15 @@ describe('Worker', () => {
       expect(mockQuery).not.toHaveBeenCalled();
     });
 
-    it('deletes an exercise from its own table', async () => {
+    it('deletes an exercise and its sets atomically, orphaning nothing', async () => {
       await worker.fetch(createRequest('DELETE', 'http://localhost/gym-api', { id: 'def_custom-9' }), env, {} as any);
-      expect(sqlOf(mockQuery.mock.calls[0])).toBe('DELETE FROM exercises WHERE id = $1');
+      // One atomic statement removes the exercise AND every set that named it,
+      // so deleting a definition can never leave orphaned workout rows behind.
+      expect(sqlOf(mockQuery.mock.calls[0])).toBe(
+        'WITH removed_exercise AS (DELETE FROM exercises WHERE id = $1) DELETE FROM workouts WHERE exercise_id = $1'
+      );
       expect(mockQuery.mock.calls[0][1]).toEqual(['custom-9']);
+      expect(mockQuery.mock.calls).toHaveLength(1);
     });
 
     it('still deletes an ordinary set from workouts', async () => {

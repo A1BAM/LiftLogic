@@ -50,7 +50,18 @@ async function deleteLogById(pool: Pool, id: string, headers: Record<string, str
   // "def_<id>" is how the app has always named an exercise; it lives in its
   // own table now.
   if (id.startsWith(DEFINITION_ROW_PREFIX)) {
-    await pool.query('DELETE FROM exercises WHERE id = $1', [id.slice(DEFINITION_ROW_PREFIX.length)]);
+    // Deleting an exercise definition takes its logged sets with it, in one
+    // atomic statement, so no workout row is ever orphaned to an exercise that
+    // no longer exists (and a later exercise re-created with the same id cannot
+    // silently re-adopt old history). Archiving — is_archived — is the path
+    // that keeps the sets. The data-modifying CTE runs even though its output
+    // is unused: Postgres executes every WITH DELETE exactly once to completion.
+    const exerciseId = id.slice(DEFINITION_ROW_PREFIX.length);
+    await pool.query(
+      `WITH removed_exercise AS (DELETE FROM exercises WHERE id = $1)
+       DELETE FROM workouts WHERE exercise_id = $1`,
+      [exerciseId]
+    );
   } else {
     await pool.query('DELETE FROM workouts WHERE id = $1', [id]);
   }
@@ -366,7 +377,6 @@ export default {
       ...securityHeaders,
       'Access-Control-Allow-Headers': 'Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-      'Access-Control-Allow-Credentials': 'true',
       'Vary': 'Origin',
       'Content-Type': 'application/json',
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none';",
@@ -376,12 +386,17 @@ export default {
       'Cross-Origin-Resource-Policy': 'same-origin'
     };
 
+    // Access-Control-Allow-Credentials is set ONLY alongside a specific
+    // reflected origin. It means nothing to a browser without an Allow-Origin,
+    // and is invalid paired with the "*" wildcard, so emitting it
+    // unconditionally — even on 401/429/500 that carry no origin — was a latent
+    // footgun. Now it rides only with an exact-match origin.
     if (allowedOrigins.length > 0) {
       if (allowedOrigins.includes('*')) {
         headers['Access-Control-Allow-Origin'] = '*';
-        delete headers['Access-Control-Allow-Credentials'];
       } else if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
         headers['Access-Control-Allow-Origin'] = requestOrigin;
+        headers['Access-Control-Allow-Credentials'] = 'true';
       }
     }
 
