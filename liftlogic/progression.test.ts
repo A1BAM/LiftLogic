@@ -78,10 +78,19 @@ describe('recommendNext', () => {
     expect(r.weight).toBe(32.5);
   });
 
-  it('holds the weight when the last set slides under the range', () => {
+  it('moves up on total reps even when the last set fades', () => {
+    // 28 reps across three sets of 8-10 clears the 24 the range asks for; the
+    // 7 on the last set is a two-minute rest showing, not a weight too heavy.
     const r = next('2026-11-03', [8, 10], ['2026-10-31: 115x11 115x10 115x7']);
-    expect(r).toMatchObject({ weight: 115, reps: 10 });
-    expect(r.reason).toMatch(/fell to 7/);
+    expect(r.weight).toBe(120);
+    expect(r.reason).toMatch(/28 reps over 3 sets at 115/);
+  });
+
+  it('holds while the total is short, and says what total earns the move', () => {
+    // The real tricep pattern: 15, 12, 7 is 34, two short of 36.
+    const r = next('2026-12-12', [12, 15], ['2026-12-09: 55x15 55x12 55x7']);
+    expect(r.weight).toBe(55);
+    expect(r.reason).toMatch(/34 reps over 3 sets last time — 36 earns 60 lbs/);
   });
 
   it('does not deload for fatigue: a strong first set means the weight is fine', () => {
@@ -97,9 +106,116 @@ describe('recommendNext', () => {
       '2026-07-10: 165x5 165x4 165x3',
       '2026-07-15: 165x3 165x3 165x3'
     ]);
-    expect(r.weight).toBeLessThan(165);
-    expect(r.weight).toBeGreaterThanOrEqual(165 * 0.8);
-    expect(r.reason).toMatch(/drop to/);
+    // One step, not the old drop to mid-range that could take a fifth off.
+    expect(r.weight).toBe(160);
+    expect(r.reason).toMatch(/drop to 160 lbs/);
+  });
+
+  it('asks for the top of the range before going back to a weight that beat you', () => {
+    // Smith bench: 165 beat it twice, so it backed off to 160. 22 reps at 160
+    // used to send it straight back to 165 to fail again; now it takes 24.
+    const lines = [
+      '2026-07-10: 165x5 165x4 165x3',
+      '2026-07-15: 165x3 165x3 165x3',
+      '2026-07-18: 160x8 160x7 160x7'
+    ];
+    const r = next('2026-07-21', [6, 8], lines);
+    expect(r.weight).toBe(160);
+    expect(r.reason).toMatch(/22 reps over 3 sets last time — 24 earns another go at 165 lbs/);
+    expect(next('2026-07-24', [6, 8], [...lines, '2026-07-21: 160x8 160x8 160x8']).weight).toBe(165);
+  });
+
+  it('forgets a failed weight once it has been completed', () => {
+    const r = next('2026-07-27', [6, 8], [
+      '2026-07-10: 165x5 165x4 165x3',
+      '2026-07-15: 165x3 165x3 165x3',
+      '2026-07-21: 165x6 165x6 165x6',
+      '2026-07-24: 160x8 160x7 160x7'
+    ]);
+    expect(r.weight).toBe(165);
+  });
+
+  it('calls a deload after three sessions at one weight without a better total', () => {
+    // 18, then 17, then 16 reps at 155: the last two never beat the first.
+    const r = next('2026-12-12', [6, 8], [
+      '2026-11-26: 155x6 155x6 155x6',
+      '2026-11-30: 155x7 155x5 155x5',
+      '2026-12-10: 155x6 155x5 155x5'
+    ]);
+    expect(r).toMatchObject({ weight: 140, reps: 8, deload: true });
+    expect(r.reason).toMatch(/Deload: 3 sessions stuck at 155/);
+  });
+
+  it('does not call a stall while the total is still climbing', () => {
+    // The real November run: 12, then 18, then 17. Still up on where it began.
+    const r = next('2026-12-12', [6, 8], [
+      '2026-11-26: 155x4 155x4 155x4',
+      '2026-11-30: 155x6 155x6 155x6',
+      '2026-12-10: 155x7 155x5 155x5'
+    ]);
+    expect(r.deload).toBeUndefined();
+    expect(r.weight).toBe(155);
+  });
+
+  it('goes straight back to the stalled weight after the deload', () => {
+    const r = next('2026-12-16', [6, 8], [
+      '2026-11-26: 155x6 155x6 155x6',
+      '2026-11-30: 155x7 155x5 155x5',
+      '2026-12-10: 155x6 155x5 155x5',
+      '2026-12-13: 140x8 140x8 140x8'
+    ]);
+    expect(r).toMatchObject({ weight: 155, reps: 6 });
+    expect(r.reason).toMatch(/Deload done/);
+  });
+
+  it('never deloads a lift that is reaching the total', () => {
+    // Tricep, August: well past 36 reps at 50, just not moved up yet.
+    const r = next('2026-08-20', [12, 15], [
+      '2026-07-28: 50x17 50x17 50x14',
+      '2026-07-31: 50x20 50x17 50x10',
+      '2026-08-06: 50x17 50x14 50x11'
+    ]);
+    expect(r.deload).toBeUndefined();
+  });
+
+  it('asks once: a deload passed over is not offered again for the same stall', () => {
+    const r = next('2026-12-16', [6, 8], [
+      '2026-11-26: 155x6 155x6 155x6',
+      '2026-11-30: 155x7 155x5 155x5',
+      '2026-12-10: 155x6 155x5 155x5',
+      '2026-12-13: 155x6 155x5 155x5'
+    ]);
+    expect(r.deload).toBeUndefined();
+    expect(r.weight).toBe(155);
+    // Nor the session after that: once per stall, not every other day.
+    const later = next('2026-12-19', [6, 8], [
+      '2026-11-26: 155x6 155x6 155x6',
+      '2026-11-30: 155x7 155x5 155x5',
+      '2026-12-10: 155x6 155x5 155x5',
+      '2026-12-13: 155x6 155x5 155x5',
+      '2026-12-16: 155x6 155x5 155x5'
+    ]);
+    expect(later.deload).toBeUndefined();
+  });
+
+  it('does not count sessions from before a long break toward a stall', () => {
+    const r = next('2026-11-20', [6, 8], [
+      '2026-09-07: 160x7 160x5 160x5',
+      '2026-09-11: 160x6 160x5 160x5',
+      '2026-11-17: 160x6 160x5 160x5'
+    ]);
+    expect(r.deload).toBeUndefined();
+  });
+
+  it('deloads to a weight you can load', () => {
+    // 90% of 30 is 27; the rack has 27.5.
+    const r = next('2026-12-12', [10, 12], [
+      '2026-11-01: 27.5x12 27.5x12 27.5x12',
+      '2026-11-26: 30x10 30x8 30x7',
+      '2026-11-30: 30x9 30x8 30x7',
+      '2026-12-10: 30x10 30x8 30x7'
+    ]);
+    expect(r).toMatchObject({ weight: 27.5, deload: true });
   });
 
   it('asks for the missing sets before anything else', () => {

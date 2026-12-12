@@ -18,17 +18,35 @@ import { ExerciseDef, ProgressionRecommendation, WorkoutLog } from './types';
  *
  * 3. The jump. Epley run backwards says how many reps a strength estimate is
  *    worth at another weight: reps = 30 × (e1RM / weight − 1). You move up
- *    only when the next weight is still worth the bottom of the rep range.
- *    That is why 30 lb curls for 12 do not earn 35s (a 17% step, worth about
- *    6 reps — the log shows 8, 4, 1 the day it was tried) but do earn 32.5s.
+ *    when two things hold. The sets together reach the bottom of the range —
+ *    30 reps across three sets of 10-12, however they fell — because with a
+ *    minute's rest a third set at half the first is normal, and asking EVERY
+ *    set to clear the bottom meant some lifts never moved. And the next weight
+ *    is still worth the bottom of the range. That is why 30 lb curls for 12 do
+ *    not earn 35s (a 17% step, worth about 6 reps — the log shows 8, 4, 1 the
+ *    day it was tried) but do earn 32.5s.
  *
  * 4. The next weight is one you can load: the nearest weight you have actually
  *    logged for this lift, or one increment, whichever is closer.
  *
  * 5. Backing off. Two sessions running where even your best set misses the
- *    bottom of the range means the weight is ahead of you. It drops to
- *    whatever the estimate says is worth the middle of the range. A good
+ *    bottom of the range means the weight is ahead of you. It drops ONE step,
+ *    no more. A weight you have had to back off from is remembered (until you
+ *    complete it), and going back to it takes the TOP of the range, not the
+ *    bottom — otherwise the next attempt hits the same wall, and the log
+ *    showed exactly that cycle: 23, 27, 23, 25, 23, 20 on chest fly. A good
  *    first set followed by a slide is fatigue, not a reason to drop.
+ *
+ * 6. Stalls and deloads. Three sessions or more at the same weight, short of
+ *    the total that moves you up, where the last two did not beat the best
+ *    total before them, is a stall. A long break ends the count, and reaching
+ *    the total is never a stall (the next step is just big: add a rep). Holding
+ *    on was the old answer, and it could go on for months (Smith bench sat
+ *    at 155-165 from June to December). Instead: one lighter session, about
+ *    90% of the weight at the top of the range, and then straight back to the
+ *    weight you were stuck at. Offered once per stall: pass it over and it
+ *    does not nag. Nothing is stored; the session after is recognised by
+ *    asking what this function said the day before.
  *
  * Height and bodyweight are deliberately not inputs. They help guess a
  * stranger's starting point; once a lift has even one logged session, that
@@ -63,8 +81,14 @@ const DECAY_PER_DAY = 0.001;
 const MAX_DECAY = 0.15;
 /** A gap longer than this is treated as a comeback, not a normal week. */
 const LAYOFF_DAYS = 21;
-/** A deload never takes more than this off in one go. */
+/** A comeback never takes more than this off in one go. */
 const MAX_DELOAD = 0.2;
+/** Sessions at one weight, without a better total, that make a stall. */
+const STALL_SESSIONS = 3;
+/** A deload session is about this share of the stalled weight. */
+const DELOAD_SHARE = 0.9;
+/** A weight you backed off from is remembered for this long. */
+const FAILED_MEMORY_DAYS = 120;
 
 export const epley = (weight: number, reps: number) => weight * (1 + reps / 30);
 
@@ -157,6 +181,15 @@ export interface Summary {
   e1rm: number;
 }
 
+/**
+ * Reps across the first `count` sets at the working weight, in the order they
+ * were done. A fourth set does not pad the total.
+ */
+export function workTotal(summary: Summary, count: number): number {
+  // summary.reps is newest first, so the first sets done are at the end.
+  return summary.reps.slice(-count).reduce((a, b) => a + b, 0);
+}
+
 export function summarise(session: Session): Summary | null {
   const sets = setsOf(session);
   if (sets.length === 0) return null;
@@ -181,6 +214,10 @@ export function sessionWeight(session: Session): number {
 const lbs = (n: number) => `${n} lbs`;
 
 export function recommendNext(input: ProgressionInput): ProgressionRecommendation {
+  return recommend(input, true);
+}
+
+function recommend(input: ProgressionInput, lookBack: boolean): ProgressionRecommendation {
   const { sessions, targetSets, increment, defaultWeight, todayStart } = input;
   const [lo, hi] = input.repRange;
 
@@ -257,17 +294,54 @@ export function recommendNext(input: ProgressionInput): ProgressionRecommendatio
     };
   }
 
+  // --- Straight back after a deload ---------------------------------------
+  // What did this say the day of the last session? If it was a deload and the
+  // deload was done, today is the day to go back to the stalled weight. Asked
+  // only one level deep: two deloads in a row cannot happen.
+  if (lookBack && summaries.length > 1) {
+    const then = recommend(
+      { ...input, sessions: sessions.filter(s => s.dayStart < summaries[0].session.dayStart), todayStart: summaries[0].session.dayStart },
+      false
+    );
+    const stalledAt = summaries[1].summary.weight;
+    if (then.deload && W <= then.weight && W < stalledAt) {
+      return {
+        weight: stalledAt,
+        reps: lo,
+        reason: `Deload done — back to ${lbs(stalledAt)}, fresh. Aim for ${lo} on every set.`
+      };
+    }
+  }
+
+  // Weights you have had to back off from and not completed since. Newest
+  // evidence wins: completing a weight clears it, failing it twice running
+  // (before any completion) marks it.
+  const failed = new Set<number>();
+  const settled = new Set<number>();
+  for (let i = 0; i < summaries.length; i++) {
+    const { session, summary } = summaries[i];
+    if (todayStart - session.dayStart > FAILED_MEMORY_DAYS * DAY_MS) break;
+    const w = summary.weight;
+    if (settled.has(w)) continue;
+    if (workTotal(summary, targetSets) >= targetSets * lo && summary.reps.length >= targetSets) {
+      settled.add(w);
+    } else if (
+      summary.bestReps < lo &&
+      summaries[i + 1]?.summary.weight === w &&
+      summaries[i + 1].summary.bestReps < lo
+    ) {
+      failed.add(w);
+      settled.add(w);
+    }
+  }
+
   // --- The weight is ahead of you ----------------------------------------
   const prev = summaries[1]?.summary;
   // Judged on the BEST set, not the typical one. A strong first set followed
   // by a slide is fatigue, and the answer to that is holding the weight; only
   // when even the fresh set misses the range is the weight itself too heavy.
   if (prev && last.bestReps < lo && prev.bestReps < lo && prev.weight >= W) {
-    const mid = (lo + hi) / 2;
-    let w = stepDown(W);
-    while (repsAt(last.e1rm, w) < mid && stepDown(w) > 0 && stepDown(w) >= W * (1 - MAX_DELOAD)) {
-      w = stepDown(w);
-    }
+    const w = stepDown(W);
     if (w > 0) {
       return {
         weight: w,
@@ -279,32 +353,65 @@ export function recommendNext(input: ProgressionInput): ProgressionRecommendatio
 
   // --- Earning the next weight -------------------------------------------
   const next = stepUp(W);
-  if (last.minReps >= lo && worthIt(last.e1rm, next)) {
+  const total = workTotal(last, targetSets);
+  // Going back to a weight that beat you takes the top of the range.
+  const repsFor = (w: number) => (failed.has(w) ? hi : lo);
+  const need = targetSets * repsFor(next);
+  if (total >= need && worthIt(last.e1rm, next)) {
     // A second step only when there is clearly room for it: a full rep above
     // the bottom of the range, and no more than a fifth heavier in one go.
     const further = stepUp(next);
     const target =
+      !failed.has(next) && !failed.has(further) &&
       repsAt(last.e1rm, further) >= lo + 1 && further <= W * 1.2 ? further : next;
     return {
       weight: target,
       reps: clamp(wholeReps(last.e1rm, target), lo, hi),
-      reason: `${last.medianReps} reps at ${W} is worth about ${wholeReps(last.e1rm, target)} at ${target} — move up.`
+      reason: `${total} reps over ${targetSets} sets at ${W} is worth about ${wholeReps(last.e1rm, target)} a set at ${target} — move up.`
     };
   }
 
-  // --- Same weight, more reps --------------------------------------------
-  if (last.medianReps < lo) {
-    return {
-      weight: W,
-      reps: lo,
-      reason: `Last time came up short of ${lo} — same weight, get every set there.`
-    };
+  // --- Stalled: one light session -----------------------------------------
+  // The run of sessions at this weight, newest first, with their totals.
+  // A layoff ends the run: sessions before a long break say nothing about now.
+  const run: number[] = [];
+  for (let i = 0; i < summaries.length; i++) {
+    const { session, summary } = summaries[i];
+    if (summary.weight !== W) break;
+    if (i > 0 && summaries[i - 1].session.dayStart - session.dayStart > LAYOFF_DAYS * DAY_MS) break;
+    run.push(workTotal(summary, targetSets));
   }
-  if (last.minReps < lo) {
+  // Only when short of the total. Reaching it and still not moving is the
+  // step being too big for the reps (see "Add a rep" below), or the move not
+  // taken — neither is fixed by a lighter day.
+  if (total < need && run.length >= STALL_SESSIONS && !(lookBack && offeredDuring(input, summaries, run.length))) {
+    const recent = Math.max(...run.slice(0, STALL_SESSIONS - 1));
+    const before = Math.max(...run.slice(STALL_SESSIONS - 1));
+    if (recent <= before) {
+      // The loadable weight nearest 90%, and always at least one step down.
+      let w = stepDown(W);
+      while (stepDown(w) > 0 && Math.abs(stepDown(w) - W * DELOAD_SHARE) < Math.abs(w - W * DELOAD_SHARE)) {
+        w = stepDown(w);
+      }
+      if (w > 0) {
+        return {
+          weight: w,
+          reps: hi,
+          deload: true,
+          reason: `Deload: ${run.length} sessions stuck at ${W}. Go easy today, then straight back to ${W}.`
+        };
+      }
+    }
+  }
+
+  // --- Same weight, more reps --------------------------------------------
+  const target = repsFor(next);
+  if (total < need) {
+    const verb = failed.has(next) ? `another go at ${lbs(next)}` : `${lbs(next)}`;
     return {
       weight: W,
-      reps: clamp(last.medianReps, lo, hi),
-      reason: `Your last set fell to ${last.minReps}. Hold ${lbs(W)} until every set clears ${lo}.`
+      reps: last.medianReps < target ? target : clamp(last.medianReps, lo, hi),
+      reason: `${total} reps over ${targetSets} sets last time — ${need} earns ${verb}.`
     };
   }
   // Reps at this weight that make the next one worth the bottom of the range.
@@ -315,6 +422,27 @@ export function recommendNext(input: ProgressionInput): ProgressionRecommendatio
     reps: Math.max(last.medianReps, Math.min(needed, last.medianReps + 1)),
     reason: `Add a rep. ${needed} at ${W} earns the move to ${lbs(next)}.`
   };
+}
+
+/**
+ * Whether a deload was already offered on the day of any session in the run
+ * and passed over (the session was done at the stalled weight anyway). Asked
+ * of the plain rules, without this check, so it cannot recurse.
+ */
+function offeredDuring(
+  input: ProgressionInput,
+  summaries: { session: Session }[],
+  runLength: number
+): boolean {
+  for (let i = 0; i < runLength; i++) {
+    const day = summaries[i].session.dayStart;
+    const then = recommend(
+      { ...input, sessions: input.sessions.filter(s => s.dayStart < day), todayStart: day },
+      false
+    );
+    if (then.deload) return true;
+  }
+  return false;
 }
 
 /**
