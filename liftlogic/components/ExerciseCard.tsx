@@ -94,7 +94,9 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = React.memo(({
     ? 'Finished at'
     : todaySession
       ? 'On the bar'
-      : isWeightIncrease
+      : recommendation.deload
+        ? 'Light day'
+        : isWeightIncrease
         ? 'Move up to'
         : isWeightDrop
           ? 'Ease back to'

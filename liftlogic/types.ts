@@ -40,4 +40,6 @@ export interface ProgressionRecommendation {
   weight: number;
   reps: number;
   reason: string;
+  /** A planned light session to break a stall. The next session goes back up. */
+  deload?: boolean;
 }
