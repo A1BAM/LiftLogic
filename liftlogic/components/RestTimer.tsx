@@ -101,3 +101,26 @@ export const RestTimer: React.FC<RestTimerProps> = ({ endTime, onCancel, onAdd }
     </div>
   );
 };
+
+/**
+ * The rest still to run, as one line, for places the floating timer is
+ * covered: it sits under every sheet, and the log sheet is where you are
+ * between sets. Counts from the end time, so it agrees with the timer.
+ */
+export const RestLeft: React.FC<{ endTime: number | null }> = ({ endTime }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!endTime) return;
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [endTime]);
+
+  const left = endTime ? Math.ceil((endTime - now) / 1000) : 0;
+  if (left <= 0) return null;
+  return (
+    <span className="nums inline-flex items-center gap-1.5 text-ember" role="timer" aria-label={`Rest ${left} seconds left`}>
+      <Timer size={14} aria-hidden /> Rest {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+    </span>
+  );
+};

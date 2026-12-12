@@ -47,11 +47,36 @@ describe('HomeScreen', () => {
 
   it('greets you and names the day that has rested longest', () => {
     render(<HomeScreen {...props} />);
-    // Push was 3 days ago, Pull yesterday, Legs never — so Legs is the pick.
+    // Push was 3 days ago and Pull yesterday, so Push is the pick. Legs has
+    // never been trained, which keeps it out of the rotation rather than
+    // making it the suggestion every time.
     expect(screen.getByText(/^Good (morning|afternoon|evening)\.$/)).toBeInTheDocument();
-    const legs = screen.getByRole('button', { name: /^Legs/ });
-    expect(legs.textContent).toContain('rested longest');
+    expect(screen.getByRole('button', { name: /^Push/ }).textContent).toContain('rested longest');
     // And only that one is marked.
+    expect(screen.getByRole('button', { name: /^Legs/ }).textContent).not.toContain('rested longest');
+    expect(screen.getByRole('button', { name: /^Pull/ }).textContent).not.toContain('rested longest');
+  });
+
+  it('leaves out a day untrained for a month, however long it has rested', () => {
+    const lastTrained = {
+      PUSH: Date.now() - 86400000,
+      PULL: Date.now() - 2 * 86400000,
+      LEGS: Date.now() - 270 * 86400000
+    };
+    render(<HomeScreen {...props} lastTrained={lastTrained} />);
+    expect(screen.getByRole('button', { name: /^Pull/ }).textContent).toContain('rested longest');
+    expect(screen.getByRole('button', { name: /^Legs/ }).textContent).not.toContain('rested longest');
+  });
+
+  it('falls back to every day when nothing has been trained lately', () => {
+    render(<HomeScreen {...props} lastTrained={{ PUSH: Date.now() - 60 * 86400000 }} />);
+    // With no rotation to go by, a never-trained day wins, as it always did.
+    expect(screen.getByRole('button', { name: /^Legs/ }).textContent).toContain('rested longest');
     expect(screen.getByRole('button', { name: /^Push/ }).textContent).not.toContain('rested longest');
+  });
+
+  it('says a day is done once its whole running order is in', () => {
+    render(<HomeScreen {...props} lastTrained={{ PUSH: Date.now() }} finishedToday={['PUSH']} />);
+    expect(screen.getByRole('button', { name: /^Push/ }).textContent).toContain('done today');
   });
 });

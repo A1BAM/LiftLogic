@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ChevronLeft } from 'lucide-react';
 import { Modal } from './Modal';
 import { WorkoutLog, ExerciseDef } from '../types';
 import { logger } from '../utils/logger';
@@ -379,8 +379,10 @@ function JournalHeaderActions({
   setInBackup: (val: boolean) => void;
 }) {
   return (
-    <button onClick={() => setInBackup(!inBackup)} className="btn-quiet px-3 text-[14px]">
-      {inBackup ? 'Journal' : 'Backup'}
+    // From Backup the control leads back, so it is drawn as a way back: a bare
+    // "Journal" beside the "Backup" title read as a second heading.
+    <button onClick={() => setInBackup(!inBackup)} className="btn-quiet gap-1 px-3 text-[14px]">
+      {inBackup ? <><ChevronLeft size={16} aria-hidden /> Journal</> : 'Backup'}
     </button>
   );
 }

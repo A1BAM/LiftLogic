@@ -6,6 +6,8 @@ import { daysAgoLabel, partOfDay } from '../utils/date';
 interface HomeScreenProps {
   /** When each day was last trained, by day type. Null if never. */
   lastTrained: Partial<Record<DayType, number | null>>;
+  /** Days whose whole running order is logged today. */
+  finishedToday?: DayType[];
   /** Sets logged and weight moved over the last seven days. */
   week: { sets: number; volume: number; days: number };
   onPick: (day: DayType) => void;
@@ -21,6 +23,9 @@ const DAYS: Array<{ day: DayType; title: string; muscles: string }> = [
   { day: 'LEGS', title: 'Legs', muscles: 'Quads · Hamstrings · Calves' }
 ];
 
+/** Untrained this long, a day has dropped out of the rotation. */
+const ROTATION_MS = 30 * 86400000;
+
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: 'long', month: 'long', day: 'numeric'
 });
@@ -31,18 +36,25 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
  * decide without opening anything.
  */
 export const HomeScreen: React.FC<HomeScreenProps> = ({
-  lastTrained, week, onPick, onJournal, onExercises, onProgress, onLogout
+  lastTrained, finishedToday = [], week, onPick, onJournal, onExercises, onProgress, onLogout
 }) => {
   const now = Date.now();
   // The day you have rested longest is usually the one to do, so it is the
-  // one the screen leans on.
-  const suggested = DAYS.reduce((longest, d) => {
+  // one the screen leans on — among the days you are actually doing. A day
+  // left alone for a month (Legs, for months on end) is not in the rotation,
+  // and suggesting it every single time made the hint useless. With nothing
+  // trained recently, every day is fair game again.
+  const inRotation = DAYS.filter(d => {
+    const last = lastTrained[d.day];
+    return !!last && now - last < ROTATION_MS;
+  });
+  const suggested = (inRotation.length > 0 ? inRotation : DAYS).reduce((longest, d) => {
     const a = lastTrained[d.day];
     const b = lastTrained[longest.day];
     if (!a) return d; // never trained wins outright
     if (!b) return longest;
     return a < b ? d : longest;
-  }, DAYS[0]).day;
+  }).day;
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6">
@@ -119,9 +131,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="display text-[27px] leading-none">{title}</span>
-                  <span className="shrink-0 text-[14px] text-cream-400">
-                    {last ? daysAgoLabel(last) : 'never'}
-                  </span>
+                  {finishedToday.includes(day) ? (
+                    <span className="shrink-0 text-[14px] text-sage">done today</span>
+                  ) : (
+                    <span className="shrink-0 text-[14px] text-cream-400">
+                      {last ? daysAgoLabel(last) : 'never'}
+                    </span>
+                  )}
                 </span>
                 {/* The hint rides with the muscle list rather than stacking in
                     the right-hand column, where it squeezed the list onto two

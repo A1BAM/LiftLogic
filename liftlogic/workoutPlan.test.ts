@@ -105,9 +105,23 @@ describe('workout plan', () => {
 
   it('leaves unplanned days in their existing order', () => {
     const legs = [ex('a', 'LEGS'), ex('b', 'LEGS')];
-    const planned = planExercisesForDay('LEGS', legs);
+    const planned = planExercisesForDay(null, legs);
     expect(planned.map(p => p.exercise.id)).toEqual(['a', 'b']);
     expect(planned.every(p => p.slot === undefined)).toBe(true);
+  });
+
+  it('runs Legs in order too, compound first', () => {
+    const legs = [
+      ex('custom-1768959628802', 'LEGS'),   // calf raises
+      ex('custom-1768959492175', 'LEGS'),   // hack squat
+      ex('custom-1768959561580', 'LEGS'),   // leg extension
+      ex('custom-1768959532736', 'LEGS')    // hamstring curl
+    ];
+    const planned = planExercisesForDay('LEGS', legs);
+    expect(planned.map(p => p.exercise.id)).toEqual([
+      'custom-1768959492175', 'custom-1768959532736', 'custom-1768959561580', 'custom-1768959628802'
+    ]);
+    expect(planned.every(p => p.slot)).toBe(true);
   });
 
   it('offers swaps only for lifts that have a similar one', () => {
@@ -116,13 +130,13 @@ describe('workout plan', () => {
       ex('custom-1768314623500', 'PUSH'),   // smith bench, same slot
       ex('CHEST_PRESS', 'PUSH'),            // chest press machine, same slot
       ex('custom-1774374972187', 'PUSH'),   // chest fly, no alternatives
-      ex('custom-1768959492175', 'LEGS')    // a day with no plan at all
+      ex('custom-1768959492175', 'LEGS')    // hack squat: a slot with no alternatives
     ];
     const press = switchOptionsFor('PUSH', 'custom-1784831134576', all).map(e => e.id);
     expect(press).toEqual(['custom-1768314623500', 'CHEST_PRESS']);
     // A lift never offers itself as its own swap.
     expect(press).not.toContain('custom-1784831134576');
-    // Isolation work and unplanned days get nothing, so no switch control shows.
+    // Lifts with nothing else in their slot get nothing, so no swap is offered.
     expect(switchOptionsFor('PUSH', 'custom-1774374972187', all)).toEqual([]);
     expect(switchOptionsFor('LEGS', 'custom-1768959492175', all)).toEqual([]);
     expect(switchOptionsFor(null, 'custom-1784831134576', all)).toEqual([]);

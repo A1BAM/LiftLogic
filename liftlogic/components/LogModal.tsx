@@ -3,6 +3,7 @@ import { ExerciseDef, WorkoutLog } from '../types';
 import { Plus, Minus } from 'lucide-react';
 import { Modal } from './Modal';
 import { DeleteButton } from './DeleteButton';
+import { RestLeft } from './RestTimer';
 import { cleanDecimal, cleanInteger } from '../utils/number';
 
 interface LogModalProps {
@@ -18,6 +19,8 @@ interface LogModalProps {
   onClose: () => void;
   onSave: (data: { weight: number; reps: number; sets: number }) => void;
   onDelete: (logId: string) => void;
+  /** The running rest, shown in the header because the sheet covers the timer. */
+  restEndTime?: number | null;
 }
 
 /** A number you can either type into or nudge with a thumb. */
@@ -88,7 +91,8 @@ export const LogModal: React.FC<LogModalProps> = ({
   suggestion,
   onClose,
   onSave,
-  onDelete
+  onDelete,
+  restEndTime = null
 }) => {
   // Determine default values for the input form
   // 1. If we just logged a set today, copy that weight/reps for convenience
@@ -129,7 +133,12 @@ export const LogModal: React.FC<LogModalProps> = ({
   };
 
   return (
-    <Modal onClose={onClose} variant="sheet" title={exercise.name}>
+    <Modal
+      onClose={onClose}
+      variant="sheet"
+      title={exercise.name}
+      subtitle={restEndTime && restEndTime > Date.now() ? <RestLeft endTime={restEndTime} /> : undefined}
+    >
       <div className="flex-1 overflow-y-auto px-5 pb-2">
         {/* No "nothing yet" line: an empty list is self-evident, and every
             line here pushed the steppers further from the thumb. */}

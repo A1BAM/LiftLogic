@@ -66,6 +66,20 @@ describe('AddExerciseModal', () => {
     expect(savedExercise.id.startsWith('custom-')).toBe(true);
   });
 
+  it('steps the increment with − / + rather than a slider', async () => {
+    const onSave = vi.fn();
+    render(<AddExerciseModal {...defaultProps} onSave={onSave} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Exercise Name/i), 'Cable Fly');
+    await user.type(screen.getByLabelText(/Muscle Group/i), 'Chest');
+
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Increase increment by 2.5' }));
+    await user.click(screen.getByRole('button', { name: /Create Exercise/i }));
+
+    expect(onSave.mock.calls[0][0].increment).toBe(7.5);
+  });
+
   it('does not call onSave if required fields are missing', async () => {
     const onSave = vi.fn();
     render(<AddExerciseModal {...defaultProps} onSave={onSave} />);

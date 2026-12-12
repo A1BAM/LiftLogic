@@ -7,16 +7,20 @@ interface EditSetModalProps {
   log: WorkoutLog;
   onClose: () => void;
   onSave: (log: WorkoutLog) => void;
+  /** Which lift the set belongs to, so the sheet says what it is editing. */
+  exerciseName?: string;
   /** Asks first; the history list has no delete of its own any more. */
   onDelete: () => void;
 }
+
+const setDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /**
  * Correcting a logged set, with the same two fields it was logged with. This
  * used to be a pair of system prompts, which took free text and could be
  * refused by the browser without a word.
  */
-export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave, onDelete }) => {
+export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave, onDelete, exerciseName }) => {
   const [weightInput, setWeightInput] = useState(String(log.weight));
   const [repsInput, setRepsInput] = useState(String(log.reps));
 
@@ -29,7 +33,13 @@ export const EditSetModal: React.FC<EditSetModalProps> = ({ log, onClose, onSave
   };
 
   return (
-    <Modal onClose={onClose} variant="sheet" title="Edit set">
+    <Modal
+      onClose={onClose}
+      variant="sheet"
+      title={exerciseName ?? 'Edit set'}
+      // "Edit set" alone left you guessing which of the chips you had tapped.
+      subtitle={`Set from ${setDate.format(log.timestamp)}`}
+    >
       <form onSubmit={submit} noValidate className="px-5 pb-[calc(env(safe-area-inset-bottom)+1.75rem)]">
         <div className="grid grid-cols-2 gap-3">
           <Stepper
