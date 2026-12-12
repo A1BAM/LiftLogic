@@ -30,9 +30,13 @@ import { ExerciseDef, ProgressionRecommendation, WorkoutLog } from './types';
  *    logged for this lift, or one increment, whichever is closer.
  *
  * 5. Backing off. Two sessions running where even your best set misses the
- *    bottom of the range means the weight is ahead of you. It drops ONE step,
- *    no more. A weight you have had to back off from is remembered (until you
- *    complete it), and going back to it takes the TOP of the range, not the
+ *    bottom of the range means the weight is ahead of you. It drops to the
+ *    heaviest weight the last session says is worth the bottom of the range —
+ *    at least one step, never more than a fifth (the old drop aimed at the
+ *    middle of the range and overshot). A one-rep miss only counts when the
+ *    step down is small; on light dumbbells it is a quarter of the weight. A
+ *    weight you have had to back off from is remembered (until you complete
+ *    it), and going back to it takes the MIDDLE of the range, not the
  *    bottom — otherwise the next attempt hits the same wall, and the log
  *    showed exactly that cycle: 23, 27, 23, 25, 23, 20 on chest fly. A good
  *    first set followed by a slide is fatigue, not a reason to drop.
@@ -43,8 +47,8 @@ import { ExerciseDef, ProgressionRecommendation, WorkoutLog } from './types';
  *    the total is never a stall (the next step is just big: add a rep). Holding
  *    on was the old answer, and it could go on for months (Smith bench sat
  *    at 155-165 from June to December). Instead: one lighter session, about
- *    90% of the weight at the top of the range, and then straight back to the
- *    weight you were stuck at. Offered once per stall: pass it over and it
+ *    90% of the weight, stopping about three reps short of what it is worth,
+ *    and then straight back to the weight you were stuck at. Offered once per stall: pass it over and it
  *    does not nag. Nothing is stored; the session after is recognised by
  *    asking what this function said the day before.
  *
@@ -340,8 +344,18 @@ function recommend(input: ProgressionInput, lookBack: boolean): ProgressionRecom
   // Judged on the BEST set, not the typical one. A strong first set followed
   // by a slide is fatigue, and the answer to that is holding the weight; only
   // when even the fresh set misses the range is the weight itself too heavy.
-  if (prev && last.bestReps < lo && prev.bestReps < lo && prev.weight >= W) {
-    const w = stepDown(W);
+  // A one-rep miss is only worth a drop when the next weight down is a small
+  // step: 11 reps against a floor of 12 is no reason to go from 20 to 15 lb
+  // dumbbells, a quarter lighter. Holding and finding the rep is.
+  const shortBy = lo - last.bestReps;
+  const smallStep = stepDown(W) >= W * 0.9;
+  if (prev && last.bestReps < lo && prev.bestReps < lo && prev.weight >= W && (shortBy >= 2 || smallStep)) {
+    // The heaviest weight the last session says is worth the bottom of the
+    // range: at least one step, never more than a fifth off.
+    let w = stepDown(W);
+    while (!worthIt(last.e1rm, w) && stepDown(w) > 0 && stepDown(w) >= W * (1 - MAX_DELOAD)) {
+      w = stepDown(w);
+    }
     if (w > 0) {
       return {
         weight: w,
@@ -354,8 +368,8 @@ function recommend(input: ProgressionInput, lookBack: boolean): ProgressionRecom
   // --- Earning the next weight -------------------------------------------
   const next = stepUp(W);
   const total = workTotal(last, targetSets);
-  // Going back to a weight that beat you takes the top of the range.
-  const repsFor = (w: number) => (failed.has(w) ? hi : lo);
+  // Going back to a weight that beat you takes the middle of the range.
+  const repsFor = (w: number) => (failed.has(w) ? Math.ceil((lo + hi) / 2) : lo);
   const need = targetSets * repsFor(next);
   if (total >= need && worthIt(last.e1rm, next)) {
     // A second step only when there is clearly room for it: a full rep above
@@ -396,7 +410,10 @@ function recommend(input: ProgressionInput, lookBack: boolean): ProgressionRecom
       if (w > 0) {
         return {
           weight: w,
-          reps: hi,
+          // Easy means stopping well short: about three reps under what the
+          // weight is worth. "The top of the range" was 20 on a 12-20 lift,
+          // which at 90% is close to all-out, not a light day.
+          reps: clamp(wholeReps(last.e1rm, w) - 3, lo, hi),
           deload: true,
           reason: `Deload: ${run.length} sessions stuck at ${W}. Go easy today, then straight back to ${W}.`
         };

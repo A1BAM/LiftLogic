@@ -4,6 +4,12 @@ import { DayType, ExerciseDef, WorkoutLog } from './types';
  * The fixed Push/Pull/Legs running order.
  *
  * Order is deliberate: compounds first while you are fresh, isolation last.
+ *
+ * Tuned for size rather than strength: presses at 8-12, isolation at 12-20
+ * (growth is much the same anywhere from about 5 to 30 reps taken near
+ * failure, and higher reps make a 5 lb jump on a light dumbbell less of a
+ * cliff), and at least 90 s between isolation sets, where 60 s was cutting
+ * the third set to half the first.
  * It is data, not something the UI lets you rearrange, so opening a day always
  * presents the same sequence.
  *
@@ -37,7 +43,7 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
         'CHEST_PRESS'                                // Chest Press Machine
       ],
       label: 'Dumbbell Press or Bench Press',
-      sets: 3, reps: [6, 8], restSeconds: 120
+      sets: 3, reps: [8, 12], restSeconds: 120
     },
     {
       exerciseId: 'custom-1784413338033',            // Overhead Press
@@ -51,17 +57,17 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
     {
       exerciseId: 'custom-1774374972187',            // Chest Fly
       label: 'Chest Fly',
-      sets: 3, reps: [10, 12], restSeconds: 90
+      sets: 3, reps: [12, 20], restSeconds: 90
     },
     {
       exerciseId: 'custom-1769021252364',            // Barbell/Dumbell Lateral Raise
       label: 'Lateral Raise',
-      sets: 3, reps: [12, 15], restSeconds: 60
+      sets: 3, reps: [12, 20], restSeconds: 90
     },
     {
       exerciseId: 'TRICEP_PUSHDOWN',
       label: 'Triceps Pulldown',
-      sets: 3, reps: [12, 15], restSeconds: 60
+      sets: 3, reps: [12, 20], restSeconds: 90
     }
   ],
   PULL: [
@@ -80,12 +86,20 @@ export const WORKOUT_PLAN: Partial<Record<DayType, PlanSlot[]>> = {
     {
       exerciseId: 'custom-1784413379604',            // Face Pulls
       label: 'Face Pull or Rear Delt Fly',
-      sets: 3, reps: [15, 15], restSeconds: 60
+      sets: 3, reps: [12, 20], restSeconds: 90
+    },
+    {
+      // Side delts were the one show muscle well under the 10-20 weekly sets
+      // that growth tracks with: six a week from Push alone. A second round
+      // here makes it twelve.
+      exerciseId: 'CABLE_LATERAL_RAISE',
+      label: 'Cable Lateral Raise',
+      sets: 3, reps: [12, 20], restSeconds: 90
     },
     {
       exerciseId: 'DUMBBELL_CURL',
       label: 'Bicep Curl',
-      sets: 3, reps: [10, 12], restSeconds: 60
+      sets: 3, reps: [12, 20], restSeconds: 90
     },
     {
       exerciseId: 'custom-1768136654079',            // Abdominal Crunch

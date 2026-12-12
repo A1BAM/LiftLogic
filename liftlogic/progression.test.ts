@@ -106,22 +106,43 @@ describe('recommendNext', () => {
       '2026-07-10: 165x5 165x4 165x3',
       '2026-07-15: 165x3 165x3 165x3'
     ]);
-    // One step, not the old drop to mid-range that could take a fifth off.
-    expect(r.weight).toBe(160);
-    expect(r.reason).toMatch(/drop to 160 lbs/);
+    // To what 3 reps at 165 is worth at the bottom of the range: 150, not the
+    // old drop to mid-range.
+    expect(r.weight).toBe(150);
+    expect(r.reason).toMatch(/drop to 150 lbs/);
   });
 
-  it('asks for the top of the range before going back to a weight that beat you', () => {
-    // Smith bench: 165 beat it twice, so it backed off to 160. 22 reps at 160
-    // used to send it straight back to 165 to fail again; now it takes 24.
+  it('holds rather than drops a quarter of the weight for a one-rep miss', () => {
+    // Chest fly after the range moved to 12-20: 11s at 20, and the only
+    // dumbbell below is 15.
+    const r = next('2026-12-12', [12, 20], [
+      '2026-11-30: 20x11 20x11 20x11',
+      '2026-12-10: 20x11 20x11 20x11'
+    ]);
+    expect(r.weight).toBe(20);
+  });
+
+  it('resets in one go when the rep range moves up', () => {
+    // Smith bench, 6-8 becoming 8-12: two sessions of 5-7 at 155.
+    const r = next('2026-12-12', [8, 12], [
+      '2026-11-30: 155x6 155x6 155x6',
+      '2026-12-10: 155x7 155x5 155x5'
+    ]);
+    // 5s at 155 are worth about 9 at 140, inside the new range.
+    expect(r).toMatchObject({ weight: 140, reps: 9 });
+  });
+
+  it('asks for the middle of the range before going back to a weight that beat you', () => {
+    // Smith bench: 165 beat it twice. 20 reps at 160 would earn an ordinary
+    // step (18), but going back to 165 takes 21.
     const lines = [
       '2026-07-10: 165x5 165x4 165x3',
       '2026-07-15: 165x3 165x3 165x3',
-      '2026-07-18: 160x8 160x7 160x7'
+      '2026-07-18: 160x7 160x7 160x6'
     ];
     const r = next('2026-07-21', [6, 8], lines);
     expect(r.weight).toBe(160);
-    expect(r.reason).toMatch(/22 reps over 3 sets last time — 24 earns another go at 165 lbs/);
+    expect(r.reason).toMatch(/20 reps over 3 sets last time — 21 earns another go at 165 lbs/);
     expect(next('2026-07-24', [6, 8], [...lines, '2026-07-21: 160x8 160x8 160x8']).weight).toBe(165);
   });
 
@@ -142,7 +163,8 @@ describe('recommendNext', () => {
       '2026-11-30: 155x7 155x5 155x5',
       '2026-12-10: 155x6 155x5 155x5'
     ]);
-    expect(r).toMatchObject({ weight: 140, reps: 8, deload: true });
+    // 5s at 155 are worth about 9 at 140; easy is three short of that.
+    expect(r).toMatchObject({ weight: 140, reps: 6, deload: true });
     expect(r.reason).toMatch(/Deload: 3 sessions stuck at 155/);
   });
 
@@ -205,6 +227,18 @@ describe('recommendNext', () => {
       '2026-11-17: 160x6 160x5 160x5'
     ]);
     expect(r.deload).toBeUndefined();
+  });
+
+  it('keeps a deload easy on a wide rep range', () => {
+    // Curls at 12-20: 12s at 27.5 are worth about 16 at 25. The old rule asked
+    // for the top of the range, 20, which is past what the weight allows.
+    const r = next('2026-12-12', [12, 20], [
+      '2026-11-25: 27.5x12 27.5x12 27.5x12',
+      '2026-11-29: 27.5x12 27.5x11 27.5x11',
+      '2026-12-09: 27.5x12 27.5x11 27.5x10'
+    ], 2.5);
+    expect(r.deload).toBe(true);
+    expect(r.reps).toBeLessThanOrEqual(14);
   });
 
   it('deloads to a weight you can load', () => {

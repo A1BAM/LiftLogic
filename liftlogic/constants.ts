@@ -57,5 +57,14 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     increment: 5,
     targetReps: 12,
     dayType: 'PUSH'
+  },
+  [ExerciseId.CABLE_LATERAL_RAISE]: {
+    id: ExerciseId.CABLE_LATERAL_RAISE,
+    name: "Cable Lateral Raise",
+    muscleGroup: "Shoulders",
+    defaultWeight: 10,
+    increment: 5,
+    targetReps: 15,
+    dayType: 'PULL'
   }
 };
