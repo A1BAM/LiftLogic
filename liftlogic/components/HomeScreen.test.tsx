@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { HomeScreen } from './HomeScreen';
 
 describe('HomeScreen', () => {
@@ -11,9 +11,37 @@ describe('HomeScreen', () => {
     onPick: vi.fn(),
     onJournal: vi.fn(),
     onExercises: vi.fn(),
-  onProgress: vi.fn(),
+    onProgress: vi.fn(),
     onLogout: vi.fn()
   };
+
+  it('updates the artwork at noon and when the app returns in the evening', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 6, 1, 11, 59));
+      const { container } = render(<HomeScreen {...props} />);
+      const scene = () => container.querySelector('header img')?.getAttribute('src');
+      expect(scene()).toBe('/morning.webp');
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(scene()).toBe('/afternoon.webp');
+      vi.setSystemTime(new Date(2026, 6, 1, 20));
+      fireEvent(document, new Event('visibilitychange'));
+      expect(scene()).toBe('/evening.webp');
+      expect(screen.getByRole('heading', { name: 'Good evening.' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps all three shortcuts within the home navigation', () => {
+    render(<HomeScreen {...props} />);
+    for (const [name, open] of [
+      ['Journal', props.onJournal], ['Progress', props.onProgress], ['Exercises', props.onExercises]
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(open).toHaveBeenCalledOnce();
+    }
+  });
 
   it('says when each day was last trained, and admits when one never was', () => {
     render(<HomeScreen {...props} />);
@@ -30,7 +58,7 @@ describe('HomeScreen', () => {
     expect(onPick).toHaveBeenCalledWith('PULL');
   });
 
-  it('sums the week in one line', () => {
+  it('summarizes the last seven days', () => {
     render(<HomeScreen {...props} />);
     const text = document.body.textContent || '';
     expect(text).toContain('18 sets');

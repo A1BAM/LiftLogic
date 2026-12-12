@@ -32,11 +32,11 @@ describe('ExerciseCard session grouping and completion state', () => {
 
   it('ASCENDING input still resolves distinct sessions, not one merged blob', () => {
     const v = view([...history].reverse());
-    // reference session is the 3x100 day, so target = 100 + 10
-    expect(v.text).toContain('110');
-    // ...and the three sets of that day are read back as one line, rather than
-    // the 9-day-old session bleeding into it.
-    expect(v.text).toContain('100 × 10, 10, 10');
+    // The plan adds one rep at 100 lbs. 110 lbs was the next milestone, not this target.
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('11')).toBeInTheDocument();
+    expect(v.text).not.toContain('100 × 10, 10, 10');
+    expect(screen.getByLabelText('0 of 3 sets done')).toBeInTheDocument();
     expect(v.text).not.toContain('90');
   });
 
@@ -65,13 +65,15 @@ describe('ExerciseCard session grouping and completion state', () => {
   it('future-dated row does not masquerade as today nor become the reference', () => {
     const v = view([mk('future', day(-5, 12), 500), ...history]);
     expect(v.done).toBe(false);
-    expect(v.text).toContain('110'); // reference is the 100lb day, not the 500lb future row
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('11')).toBeInTheDocument(); // reference is the 100lb day, not the 500lb future row
     expect(v.text).not.toContain('510');
   });
 
   it('corrupt timestamps are ignored rather than poisoning grouping', () => {
     const v = view([mk('bad', NaN as any, 999), ...history]);
-    expect(v.text).toContain('110');
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('11')).toBeInTheDocument();
     expect(v.done).toBe(false);
   });
 
@@ -79,7 +81,9 @@ describe('ExerciseCard session grouping and completion state', () => {
     const v = view([]);
     expect(v.done).toBe(false);
     expect(v.text).toContain('60');
-    expect(v.text).toContain('First time on this one');
+    expect(v.text).not.toContain('First time on this one');
+    expect(screen.getByText('Aim for')).toBeInTheDocument();
+    expect(screen.getByText('8')).toBeInTheDocument();
     // With no history there is no previous session to read back.
     expect(v.text).not.toContain('Last time');
   });

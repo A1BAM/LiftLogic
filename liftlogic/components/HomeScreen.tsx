@@ -1,6 +1,6 @@
 import React from 'react';
 import { DayType } from '../types';
-import { ClipboardList, TrendingUp, Dumbbell, ChevronRight } from 'lucide-react';
+import { BookOpen, ChartNoAxesCombined, Dumbbell, ChevronRight, House, LockKeyhole, Sun, Moon, Sunrise, Check } from 'lucide-react';
 import { daysAgoLabel, partOfDay } from '../utils/date';
 
 interface HomeScreenProps {
@@ -38,7 +38,19 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   lastTrained, finishedToday = [], week, onPick, onJournal, onExercises, onProgress, onLogout
 }) => {
-  const now = Date.now();
+  // Home Screen apps often return from suspension without a reload.
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    const refresh = () => { if (!document.hidden) setNow(Date.now()); };
+    document.addEventListener('visibilitychange', refresh);
+    const hour = new Date(now);
+    hour.setHours(hour.getHours() + 1, 0, 0, 0);
+    const tick = window.setTimeout(refresh, Math.max(1, hour.getTime() - now));
+    return () => {
+      window.clearTimeout(tick);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [now]);
   // The day you have rested longest is usually the one to do, so it is the
   // one the screen leans on — among the days you are actually doing. A day
   // left alone for a month (Legs, for months on end) is not in the rotation,
@@ -56,102 +68,87 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return a < b ? d : longest;
   }).day;
 
+  const phase = partOfDay(now);
+  const Light = phase === 'morning' ? Sunrise : phase === 'afternoon' ? Sun : Moon;
+  const hasHistory = Object.values(lastTrained).some(Boolean);
+  const metrics = [
+    { value: week.days, label: week.days === 1 ? 'day trained' : 'days trained' },
+    { value: week.sets, label: week.sets === 1 ? 'set logged' : 'sets logged' },
+    { value: week.volume >= 1000 ? Math.round(week.volume / 1000) + 'k' : Math.round(week.volume), label: 'lbs lifted' }
+  ];
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6">
-      <header className="pt-[calc(env(safe-area-inset-top)+3rem)]">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="display text-[30px] leading-tight">
-              Good {partOfDay(now)}.
-            </h1>
-            <p className="mt-1.5 text-[14px] text-cream-400">{dateFormatter.format(now)}</p>
-          </div>
-          <button onClick={onLogout} className="btn-quiet -mr-3 -mt-2 px-3 text-[14px]">
-            Lock
+    <main className="summit">
+      <header className="landscape">
+        <img key={phase} src={`/${phase}.webp`} alt="" fetchPriority="high" />
+        <div className="dateline">
+          <Light size={17} className="text-ember" />
+          <time>{dateFormatter.format(now)}</time>
+          <button className="btn-quiet" aria-label="Lock" onClick={onLogout}>
+            <LockKeyhole size={17} strokeWidth={1.7} />
           </button>
         </div>
-
-        <p className="mt-6 text-[15px] leading-relaxed text-cream-200">
-          {week.sets === 0 ? (
-            <>Nothing logged this week yet — pick a day and start it off.</>
-          ) : (
-            <>
-              This week you have put in{' '}
-              <span className="display text-[17px]">{week.sets} sets</span> over{' '}
-              <span className="display text-[17px]">
-                {week.days} {week.days === 1 ? 'day' : 'days'}
-              </span>
-              {week.volume > 0 && (
-                <>
-                  , moving{' '}
-                  <span className="display text-[17px]">
-                    {Math.round(week.volume / 1000)}k lbs
-                  </span>
-                </>
-              )}
-              .
-            </>
-          )}
-        </p>
-
-        {/* The other places to go, as a grouped list the way Settings draws
-            one. Three plain words along the bottom did not look tappable. */}
-        <div className="panel mt-6 px-4">
-          {[
-            { label: 'Journal', icon: <ClipboardList size={18} />, run: onJournal },
-            { label: 'Progress', icon: <TrendingUp size={18} />, run: onProgress },
-            { label: 'Exercises', icon: <Dumbbell size={18} />, run: onExercises }
-          ].map(({ label, icon, run }) => (
-            <button
-              key={label}
-              onClick={run}
-              aria-label={label}
-              className="flex min-h-[50px] w-full items-center gap-3 border-t border-ink-700 text-left text-[16px] text-cream-50 first:border-t-0"
-            >
-              <span className="text-cream-400">{icon}</span>
-              <span className="flex-1">{label}</span>
-              <ChevronRight size={17} className="text-cream-400" />
-            </button>
-          ))}
-        </div>
+        <h1 className="display">
+          <span className="sr-only">Good {phase}.</span>
+          <span aria-hidden="true">Good <i>{phase}</i><b>.</b></span>
+        </h1>
       </header>
-
-      <nav className="flex flex-1 flex-col justify-end gap-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6">
+      <section className="week" aria-label="Last 7 days">
+        <h2>Last 7 days</h2>
+        {week.sets === 0 ? (
+          <p>Nothing logged this week yet — pick a day and start it off.</p>
+        ) : (
+          <div className="metrics">
+            {metrics.map(({ value, label }) => (
+              <div key={label}>
+                <span className="display">{value}</span>{' '}
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <nav aria-label="Workouts" className="workouts">
         {DAYS.map(({ day, title, muscles }) => {
           const last = lastTrained[day];
-          const isSuggested = day === suggested;
+          const done = finishedToday.includes(day);
+          const showHint = day === suggested && !done;
+          const stamp = done ? 'done today' : last ? daysAgoLabel(last, now) : 'never';
           return (
             <button
               key={day}
               onClick={() => onPick(day)}
-              className={`panel w-full px-5 py-6 text-left transition-colors active:bg-ink-800 ${
-                isSuggested ? 'border-ember/35' : ''
-              }`}
+              className={`split panel ${done ? 'done' : day === suggested ? 'next' : ''}`}
             >
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="display text-[27px] leading-none">{title}</span>
-                  {finishedToday.includes(day) ? (
-                    <span className="shrink-0 text-[14px] text-sage">done today</span>
-                  ) : (
-                    <span className="shrink-0 text-[14px] text-cream-400">
-                      {last ? daysAgoLabel(last) : 'never'}
-                    </span>
-                  )}
+              <span className="details">
+                <span className="split-head">
+                  <span className="display">{title}</span>
+                  <span className="stamp">{done && <Check size={15} />} {stamp}</span>
                 </span>
-                {/* The hint rides with the muscle list rather than stacking in
-                    the right-hand column, where it squeezed the list onto two
-                    lines. */}
-                <span className="mt-2.5 block text-[14px] text-cream-400">
-                  {muscles}
-                  {isSuggested && <span className="text-ember"> · rested longest</span>}
-                </span>
+                <span className="muscles">{muscles}</span>
+                {showHint && (
+                  <span className="reason">
+                    <span aria-hidden="true">✦</span>
+                    <span>{hasHistory ? 'rested longest' : 'Suggested'}</span>
+                  </span>
+                )}
               </span>
+              <ChevronRight size={19} strokeWidth={1.8} />
             </button>
           );
         })}
       </nav>
-
-    </div>
+      <nav className="quick" aria-label="Main">
+        <span aria-current="page"><House size={22} />Home</span>
+        {[
+          { label: 'Journal', Icon: BookOpen, run: onJournal },
+          { label: 'Progress', Icon: ChartNoAxesCombined, run: onProgress },
+          { label: 'Exercises', Icon: Dumbbell, run: onExercises }
+        ].map(({ label, Icon, run }) => (
+          <button key={label} onClick={run}>
+            <Icon size={22} />{label}
+          </button>
+        ))}
+      </nav>
+    </main>
   );
 };
